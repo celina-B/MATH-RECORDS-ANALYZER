@@ -694,7 +694,6 @@ function viewUpload(){
   const list=GRADES.map(g=>[comId(g),g]).map(([id,nm])=>`<button class="item" data-act="pick-school" data-id="${id}" aria-current="${id===ui.school}"><b>공통 자료 · ${nm}</b><small>학원 교재·모의고사 기출 · 파일 ${nFiles(id)}개</small></button>`).join('')
     +S.schools.map(x=>`<button class="item" data-act="pick-school" data-id="${x.id}" aria-current="${x.id===ui.school}"><b>${esc(x.name||'(이름 없음)')} ${x.example?'<span class="ex">예시</span>':''}</b><small>${esc(x.level)} · 시험 ${S.exams.filter(e=>e.schoolId===x.id).length}건 · 파일 ${nFiles(x.id)}개</small></button>`).join('');
   const status=a?`<div class="st"><span class="pill ${a.sample?'good':'warn'}">Claude 자동 분석 ${a.sample?'사용 가능':'사용 불가'}</span><span class="pill ${a.images?'good':'warn'}">스캔본·사진 읽기 ${a.images?'사용 가능':'사용 불가'}</span><span class="pill ${a.assets?'good':'warn'}">원본 보관 ${a.assets?'사용 가능':'편집 권한 필요'}</span><span class="pill ${a.pdf?'good':'warn'}">PDF 읽기 ${a.pdf?'사용 가능':'불러오지 못함'}</span></div>`:'<p class="hint">기능 확인 중…</p>';
-  const rowsTb=s?s.textbooks.map(t=>`<tr><td>${sel(`${base}/textbooks/${t.id}/grade`,gradeOpts(t.grade,true),{aria:'학년'})}</td><td>${sel(`${base}/textbooks/${t.id}/subject`,subjOpts(t.subject,true),{aria:'과목'})}</td><td>${inp(`${base}/textbooks/${t.id}/publisher`,{ph:'출판사',aria:'출판사'})}</td><td>${inp(`${base}/textbooks/${t.id}/memo`,{aria:'메모'})}</td><td><button class="btn sm danger" data-act="del" data-path="${base}/textbooks/${t.id}">삭제</button></td></tr>`).join(''):'';
   const matRow=(path,m)=>`<tr><td>${sel(`${path}/${m.id}/kind`,['학교프린트','부교재','교과서 부록','모의고사 기출','학원 교재','기타'],{aria:'구분'})}</td><td>${inp(`${path}/${m.id}/title`,{ph:'자료명',aria:'자료명'})}</td><td>${inp(`${path}/${m.id}/memo`,{aria:'메모'})}</td><td><button class="btn sm danger" data-act="del" data-path="${path}/${m.id}">삭제</button></td></tr>`;
   const mt=(path,rows)=>`<div class="tw"><table><thead><tr><th>구분</th><th>자료명</th><th>메모(출제 경향·배부 시기 등)</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="hint" style="padding:12px">기록한 자료가 없습니다.</td></tr>'}</tbody></table></div>`;
   const form=`<div class="grid">${field('자료 종류',`<select data-u="kind" id="u-kind">${kinds.map(k=>`<option${k===u.kind?' selected':''}>${k}</option>`).join('')}</select>`)}
@@ -707,9 +706,7 @@ function viewUpload(){
   const target=common?'공통 자료 · '+lvlName:esc(s.name||'(이름 없음)');
   const infoP=s?`<section class="panel"><header><h3>${esc(s.name||'학교 정보')}</h3><button class="btn sm danger" data-act="del-school" data-id="${s.id}">학교 삭제</button></header>
     <div class="grid w2">${field('학교명',inp(`${base}/name`,{ph:'예: 청라중학교'}))}${field('구분',sel(`${base}/level`,['중','고']))}</div>
-    ${field('학교 특성·내신 대비 메모 (출제 교사 성향, 서술형 비중, 시험 범위 공지 방식 등)',ta(`${base}/note`,2))}
-    <div class="st" style="justify-content:space-between;align-items:center;margin-top:18px"><h3 style="margin:0">교과서 출판사</h3><button class="btn sm" data-act="add" data-path="${base}/textbooks">+ 추가</button></div>
-    <div class="tw"><table><thead><tr><th>학년</th><th>과목</th><th>출판사</th><th>메모</th><th></th></tr></thead><tbody>${rowsTb||'<tr><td colspan="5" class="hint" style="padding:12px">교과서 정보를 추가하세요.</td></tr>'}</tbody></table></div></section>`
+    ${field('학교 특성·내신 대비 메모 (출제 교사 성향, 서술형 비중, 시험 범위 공지 방식 등)',ta(`${base}/note`,2))}</section>`
     :`<section class="panel"><header><h3>공통 자료 · ${lvlName}</h3></header><p class="hint">특정 학교에 묶이지 않는 ${lvlName} 자료입니다. 학원 교재, 학원 프린트, 모의고사·평가원·교육청 기출을 여기에 올리면 모든 학교의 ${lvlName} 시험 분석에 쓰입니다.</p></section>`;
   const upP=`<section class="panel"><header><h3>자료 올리기</h3>${status}</header>
   <p class="hint">PDF, 사진(JPG·PNG), 텍스트 파일을 올릴 수 있습니다. HWP·DOCX는 PDF로 저장해서 올려 주세요. 부교재·프린트·기출을 먼저 올리고 시험지를 나중에 올리면, 시험지 문항의 출처와 유사도가 자료를 기준으로 자동 입력됩니다.</p>
@@ -1006,7 +1003,10 @@ ${body}`);
     (Array.isArray(r)?r:[]).forEach(o=>{
       const q=bs[i][Number(o.k)-1];if(!q)return;
       if(SOURCES.includes(o.source))q.source=o.source;
-      q.ref=String(o.ref||'');q.simBest=clamp(o.simBest);q.source=srcOf(q,e.schoolId);{const cd=(cand.get(q.id)||[])[Number(o.c)-1],ok=!!(cd&&q.ref&&cd.pg&&cd.f.kind!=='학원 자료');if(!q.refManual&&(q.refFile!==(ok?cd.f.id:undefined)||q.refPage!==(ok?cd.pg:undefined))){q.refImg=false;delete IMGS['ref_'+q.id]}q.refFile=ok?cd.f.id:undefined;q.refPage=ok?cd.pg:undefined;q.refPage2=ok?cd.pg2:undefined;q.refAll=ok&&cd.all?true:undefined}q.simNote=String(o.note||'').slice(0,80);
+      const oldRef=q.ref;q.ref=String(o.ref||'');q.simBest=clamp(o.simBest);q.source=srcOf(q,e.schoolId);{const cd=(cand.get(q.id)||[])[Number(o.c)-1],ok=!!(cd&&q.ref&&cd.pg&&cd.f.kind!=='학원 자료'),nf=ok?cd.f.id:undefined,np=ok?cd.pg:undefined;
+        /* 자료 문제 사진이 이미 있으면 재분석해도 사진과 그 연결(자료명·쪽)을 그대로 둡니다. 바꾸려면 막대에서 [자료 문제 찾기]를 누르거나 캡처를 붙여넣으세요. */
+        if(q.refImg||IMGS['ref_'+q.id]){if(q.refFile!==nf||q.refPage!==np){q.ref=oldRef||'';q.source=srcOf(q,e.schoolId)}}
+        else{q.refFile=nf;q.refPage=np;q.refPage2=ok?cd.pg2:undefined;q.refAll=ok&&cd.all?true:undefined}}q.simNote=String(o.note||'').slice(0,80);
       q.simSchool=SCHOOL_K.some(k=>kinds.has(k))?clamp(o.simSchool)??0:null;
       q.simAcademy=kinds.has('학원 자료')?clamp(o.simAcademy)??0:null;
     });
