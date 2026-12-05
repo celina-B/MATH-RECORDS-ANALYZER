@@ -439,7 +439,7 @@ function viewReport(){
   const dBs=[sh('diff')?'':dBox('난이도 분포',a.diff,LEVELS,['상','최상'],'diff:'),sh('src')?'':dBox('출처 분포',a.src,SOURCES,[],'src:')].filter(Boolean);
   const dP=dBs.length?`<div class="cols"${dBs.length===1?' style="grid-template-columns:1fr"':''}>${dBs.join('')}</div>`:'';
   const T=thr();
-  const KV={'교과서':'--k-book','학교프린트':'--k-print','부교재':'--k-sub','전년도 기출':'--k-prev','모의고사 기출':'--k-mock'};
+  const KV={'교과서':'--k-book','학교프린트':'--k-print','부교재':'--k-sub','전년도 기출':'--k-prev','모의고사 기출':'--k-mock','학원자료':'--k-x1'};
   const pts=[...a.qs].sort((x,y)=>x.no-y.no).map(q=>{const v=q.simBest!=null?q.simBest:(q.simSchool!=null?q.simSchool:null);return{q,v,kind:(v!=null&&v>=T.t2&&KV[srcOf(q,e.schoolId)])?srcOf(q,e.schoolId):null}});
   const done=pts.filter(p=>p.v!=null),n1=done.filter(p=>p.v>=T.t1).length,n2=done.filter(p=>p.v>=T.t2&&p.v<T.t1).length,n3=done.filter(p=>p.v<T.t2).length;
   const vcol=p=>`<div class="vc" data-act="open-pair" data-id="${p.q.id}" data-qid="${p.q.id}" role="button" tabindex="0" aria-label="${p.q.no}번 문제와 자료 문제 보기"><div class="vb"><i style="height:${p.v==null?0:p.v}%;background:var(${p.kind?KV[p.kind]:'--k-none'})">${p.v==null?'':`<span>${p.v}</span>`}</i></div><span class="vn">${p.q.no}</span></div>`;
@@ -970,6 +970,13 @@ function chunksOf(f,t){
 }
 const isEasy=q=>q.diff==='하'||q.diff==='중'||(q.score!=null&&Number(q.score)<=4.5);
 const SCHOOL_K=['학교 프린트','부교재','전년도 기출'];
+/* 학원 자료 후보 중 반영할 것을 고릅니다. 학원 자료 유사도가 min(변형 기준) 이상일 때만 돌려줍니다. */
+function acaPick(list,o,min){
+  const sim=clamp(o.simAcademy);if(sim==null||sim<min)return null;
+  let cd=list[Number(o.ca)-1];
+  if(!cd||cd.f.kind!=='학원 자료')cd=list.filter(c=>c.f.kind==='학원 자료').sort((a,b)=>b.score-a.score)[0];
+  return cd?{cd,sim}:null;
+}
 async function matchExam(e){
   /* 공통 자료는 모든 학교에 쓰이되, 학년을 지정했으면 같은 학년 시험에만 씁니다. 학교 자료는 그 학교 시험에만 씁니다. */
   const mats=S.files.filter(f=>f.kind!=='시험지'&&f.chars&&(f.schoolId?f.schoolId===e.schoolId:((!levelOfSchool(e.schoolId)||fLevel(f)===levelOfSchool(e.schoolId))&&(!f.grade||f.grade===e.grade))));
@@ -985,6 +992,7 @@ async function matchExam(e){
     const qg=grams(norm(q.stem),2);if(qg.size<8)return;
     const per=idx.map(({f,ch})=>{let best=0,bi=-1;ch.forEach((c,i)=>{let h=0;for(const x of qg)if(c.g.has(x))h++;const s=h/qg.size;if(s>best){best=s;bi=i}});return{f,score:best,ex:bi>=0?ch[bi].ex:'',pg:bi>=0?ch[bi].pg:0,pg2:bi>=0?ch[bi].pg2:0}}).sort((a,b)=>b.score-a.score);
     const pick=per.slice(0,isEasy(q)?8:4);kinds.forEach(k=>{const b=per.find(p=>p.f.kind===k);if(b&&!pick.includes(b))pick.push(b)});
+    per.filter(p=>p.f.kind==='학원 자료').slice(0,5).forEach(p=>{if(!pick.includes(p))pick.push(p)});
     cand.set(q.id,pick);
   });
   const targets=withStem.filter(q=>cand.has(q.id)),bs=batches(targets,8);
@@ -992,23 +1000,32 @@ async function matchExam(e){
     log(`  Claude가 유사도 판단 중 (${i+1}/${bs.length})`);
     const body=bs[i].map((q,k)=>`### 문항 k=${k+1}  (${q.type==='' ? '' : q.type==="서답" ? "서답형" : "객관식"}, 난이도 ${q.diff}, 배점 ${q.score??"?"}점, 단원 ${q.unit||"?"}, 유형 ${q.topic||"?"})${isEasy(q)?"  ※ 기본 문항: 신유형으로 판단하지 마세요":""}\n본문: ${q.stem.slice(0,400)}\n후보:\n`+cand.get(q.id).map((c,j)=>`  (${j+1}) 종류=${c.f.kind} / 자료명=${c.f.name} / 글자겹침=${Math.round(c.score*100)}%\n      발췌: ${c.ex}`).join('\n')).join('\n\n');
     const r=await ask(`한국 중·고등 수학 시험 문항과 업로드된 자료의 후보 발췌를 비교해, 각 문항의 출처와 자료 유사도를 판단하세요. JSON 배열만 출력하세요.
-원소: {"k":문항 번호,"source":"교과서"|"학교프린트"|"전년도 기출"|"부교재"|"모의고사 기출"|"학원자료"|"신유형·창작","ref":"가장 유사한 자료명(30 이상일 때만, 없으면 빈 문자열)","c":ref와 같은 후보의 괄호 번호 (1)(2)… 중 숫자(없으면 0),"simBest":0~100,"simSchool":0~100 또는 null,"simAcademy":0~100 또는 null,"note":"근거 한 줄(40자 이내)"}
+원소: {"k":문항 번호,"source":"교과서"|"학교프린트"|"전년도 기출"|"부교재"|"모의고사 기출"|"학원자료"|"신유형·창작","ref":"가장 유사한 자료명(30 이상일 때만, 없으면 빈 문자열)","c":ref와 같은 후보의 괄호 번호 (1)(2)… 중 숫자(없으면 0),"simBest":0~100,"simSchool":0~100 또는 null,"simAcademy":0~100 또는 null,"ca":학원 자료 후보 중 가장 유사한 후보의 괄호 번호(학원 자료 후보가 없으면 0),"note":"근거 한 줄(40자 이내)"}
 유사도 기준: 문제 구조·조건·수치까지 사실상 같으면 90 이상, 수치나 상황만 바꾼 변형 70~89, 같은 단원·유형이고 같은 풀이 아이디어를 쓰는 문제 50~69, 같은 개념을 다루지만 풀이가 다르면 30~49, 거의 무관 0~29.
 이 지역 학교 시험은 교과서·학교 프린트·부교재의 문항이나 예제를 그대로 가져오거나 수치와 조건을 바꿔 출제하는 경우가 매우 많습니다. 후보 발췌와 같은 단원·같은 유형이고 풀이 흐름이 같으면 수치·도형·표현이 달라도 변형(70 이상)으로 후하게 판단하세요. 글자겹침 점수는 낮아도 같은 유형이면 높게 줄 수 있습니다. 확실히 관련이 없을 때만 낮게 주세요.
 배점이 낮거나 난이도가 하·중인 기본 문항(※ 표시)은 신유형일 가능성이 거의 없습니다. 이런 문항은 후보 발췌 중에서 같은 개념과 같은 유형의 문제를 반드시 찾아 가장 가까운 후보를 ref로 쓰고, 신유형으로 답하지 마세요. 단순한 식 계산이나 개념 확인 문항은 식·수치·계수가 달라도 문제 유형이 같으면 같은 문제로 봅니다. 예를 들어 음의 무한대로 가는 극한에서 절댓값이 포함된 함수의 극한값을 구하는 문제는 식이 달라도 같은 유형이므로 70 이상으로 판단합니다. 발췌가 문제 일부만 담고 있어도 같은 유형이면 같은 문제로 보세요. 신유형은 난이도 상·최상이면서 후보 어디에도 같은 유형이 없을 때만 쓰세요.
-simSchool은 종류가 학교 프린트, 부교재, 전년도 기출인 후보 중 최고 유사도(전년도 기출은 이 학교의 지난 시험 문항이므로, 같은 문항이 반복 출제됐는지를 중점으로 보세요), simAcademy는 학원 자료 후보 중 최고 유사도입니다. 해당 종류의 후보가 없으면 null.
+simSchool은 종류가 학교 프린트, 부교재, 전년도 기출인 후보 중 최고 유사도(전년도 기출은 이 학교의 지난 시험 문항이므로, 같은 문항이 반복 출제됐는지를 중점으로 보세요), simAcademy는 학원 자료 후보 중 최고 유사도이고 ca는 그 후보의 번호입니다. 해당 종류의 후보가 없으면 null.
+학원 자료는 이 학원이 시험 대비로 직접 가르친 자료이므로 가장 꼼꼼히, 가장 후하게 비교하세요. 학원 자료 후보 하나하나를 모두 살펴보고, 같은 단원에서 같은 개념이나 같은 풀이 아이디어를 쓰면 수치·식·표현이 달라도 70 이상, 같은 단원의 비슷한 유형이면 50 이상을 주세요. 단원이나 개념이 전혀 다른 경우에만 낮게 주세요.
 source는 학원 자료를 제외한 후보 중 유사도가 30 이상이면서 가장 유사한 후보의 종류입니다. 그런 후보가 없으면 "신유형·창작". ref도 같은 후보의 자료명입니다. simBest는 학원 자료를 제외한 모든 후보(교과서 포함) 중 최고 유사도입니다.
 
 ${body}`);
     (Array.isArray(r)?r:[]).forEach(o=>{
       const q=bs[i][Number(o.k)-1];if(!q)return;
       if(SOURCES.includes(o.source))q.source=o.source;
-      const oldRef=q.ref;q.ref=String(o.ref||'');q.simBest=clamp(o.simBest);q.source=srcOf(q,e.schoolId);{const cd=(cand.get(q.id)||[])[Number(o.c)-1],ok=!!(cd&&q.ref&&cd.pg&&cd.f.kind!=='학원 자료'),nf=ok?cd.f.id:undefined,np=ok?cd.pg:undefined;
+      const oldRef=q.ref;q.ref=String(o.ref||'');q.simBest=clamp(o.simBest);
+      /* 학원 자료 우선: 다른 자료(전년도 기출 등)와 겹치면 유사도 숫자의 높고 낮음과 상관없이 학원 자료를 반영합니다 */
+      const list=cand.get(q.id)||[],aca=acaPick(list,o,thr().t2);
+      if(aca){q.ref=aca.cd.f.name;q.simBest=aca.sim;q.source='학원자료'}
+      q.source=srcOf(q,e.schoolId);{const cd=aca?aca.cd:list[Number(o.c)-1],ok=!!(cd&&q.ref&&cd.pg),nf=ok?cd.f.id:undefined,np=ok?cd.pg:undefined;
         /* 자료 문제 사진이 이미 있으면 재분석해도 사진과 그 연결(자료명·쪽)을 그대로 둡니다. 바꾸려면 막대에서 [자료 문제 찾기]를 누르거나 캡처를 붙여넣으세요. */
-        if(q.refImg||IMGS['ref_'+q.id]){if(q.refFile!==nf||q.refPage!==np){q.ref=oldRef||'';q.source=srcOf(q,e.schoolId)}}
+        /* 예외: 학원 자료가 이겼는데 기존 사진이 다른 종류의 자료면(직접 붙여넣은 사진 제외) 학원 자료 사진으로 다시 만듭니다 */
+        const toAca=!!(aca&&!q.refManual&&S.files.find(x=>x.id===q.refFile)?.kind!=='학원 자료');
+        if(toAca){q.refImg=false;delete IMGS['ref_'+q.id];q.refPageShown=undefined}
+        if(!toAca&&(q.refImg||IMGS['ref_'+q.id])){if(q.refFile!==nf||q.refPage!==np){q.ref=oldRef||'';if(q.ref)q.source=srcOf(q,e.schoolId);if(aca&&q.refManual){q.simBest=clamp(o.simBest);q.source=srcOf(q,e.schoolId)}}}
         else{q.refFile=nf;q.refPage=np;q.refPage2=ok?cd.pg2:undefined;q.refAll=ok&&cd.all?true:undefined}}q.simNote=String(o.note||'').slice(0,80);
       q.simSchool=SCHOOL_K.some(k=>kinds.has(k))?clamp(o.simSchool)??0:null;
       q.simAcademy=kinds.has('학원 자료')?clamp(o.simAcademy)??0:null;
+      if(aca)q.simAcademy=Math.max(q.simAcademy||0,aca.sim);
     });
     save();
   }
