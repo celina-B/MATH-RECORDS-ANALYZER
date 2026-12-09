@@ -11,19 +11,19 @@
   /* 학원 로고 색: 레드(--accent)와 차콜(--dark). 막대·띠그래프는 차콜이 기본, 강조(고난도·서답형)는 레드 */
   --bg:#f1f2f3; --surface:#ffffff; --surface2:#f6f6f7; --ink:#1f2123; --muted:#62686d; --line:#dcdee0;
   --accent:#c8202b; --accent-ink:#ffffff; --accent-soft:#fbe6e8; --hot:#c8202b; --hot-soft:#fbe6e8;
-  --dark:#3b3d3f; --dark-soft:#e8e9ea; --k-book:#c8202b; --k-print:#3b3d3f; --k-sub:#3b3d3f; --k-prev:#f5cdd0; --k-mock:#8c9196; --k-none:#dcdee0; /* 자료 종류가 더 필요할 때 쓸 예비색: 레드와 그레이 안에서 진하기만 다르게 */ --k-x1:#8f1a23; --k-x2:#6b6f73; --k-x3:#a9adb1;
+  --dark:#3b3d3f; --dark-soft:#e8e9ea; --k-book:#c8202b; --k-print:#3b3d3f; --k-sub:repeating-linear-gradient(135deg,#3b3d3f 0 4px,#b9bdc1 4px 8px); --k-prev:#f5cdd0; --k-mock:#8c9196; --k-none:#dcdee0; /* 자료 종류가 더 필요할 때 쓸 예비색: 레드와 그레이 안에서 진하기만 다르게 */ --k-x1:repeating-linear-gradient(135deg,#c8202b 0 4px,#f3b6bb 4px 8px); --k-x2:#6b6f73; --k-x3:#a9adb1;
   --good:#3b3d3f; --good-soft:#e8e9ea; --warn:#c8202b; --warn-soft:#fbe6e8;
   --f-body:'Noto Sans KR',system-ui,-apple-system,'Malgun Gothic',sans-serif; --f-mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#131516; --surface:#1c1f21; --surface2:#25292b; --ink:#eceeef; --muted:#9aa1a6; --line:#33383b;
   --accent:#ef5a64; --accent-ink:#1a0a0c; --accent-soft:#3b1d21; --hot:#ef5a64; --hot-soft:#3b1d21;
-  --dark:#aeb4b9; --dark-soft:#2c3033; --k-book:#c8202b; --k-print:#3b3d3f; --k-sub:#3b3d3f; --k-prev:#f5cdd0; --k-mock:#8c9196; --k-none:#dcdee0; --k-x1:#8f1a23; --k-x2:#6b6f73; --k-x3:#a9adb1;
+  --dark:#aeb4b9; --dark-soft:#2c3033; --k-book:#c8202b; --k-print:#3b3d3f; --k-sub:repeating-linear-gradient(135deg,#3b3d3f 0 4px,#b9bdc1 4px 8px); --k-prev:#f5cdd0; --k-mock:#8c9196; --k-none:#dcdee0; --k-x1:repeating-linear-gradient(135deg,#c8202b 0 4px,#f3b6bb 4px 8px); --k-x2:#6b6f73; --k-x3:#a9adb1;
   --good:#aeb4b9; --good-soft:#2c3033; --warn:#ef5a64; --warn-soft:#3b1d21; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#131516; --surface:#1c1f21; --surface2:#25292b; --ink:#eceeef; --muted:#9aa1a6; --line:#33383b;
   --accent:#ef5a64; --accent-ink:#1a0a0c; --accent-soft:#3b1d21; --hot:#ef5a64; --hot-soft:#3b1d21;
-  --dark:#aeb4b9; --dark-soft:#2c3033; --k-book:#c8202b; --k-print:#3b3d3f; --k-sub:#3b3d3f; --k-prev:#f5cdd0; --k-mock:#8c9196; --k-none:#dcdee0; --k-x1:#8f1a23; --k-x2:#6b6f73; --k-x3:#a9adb1;
+  --dark:#aeb4b9; --dark-soft:#2c3033; --k-book:#c8202b; --k-print:#3b3d3f; --k-sub:repeating-linear-gradient(135deg,#3b3d3f 0 4px,#b9bdc1 4px 8px); --k-prev:#f5cdd0; --k-mock:#8c9196; --k-none:#dcdee0; --k-x1:repeating-linear-gradient(135deg,#c8202b 0 4px,#f3b6bb 4px 8px); --k-x2:#6b6f73; --k-x3:#a9adb1;
   --good:#aeb4b9; --good-soft:#2c3033; --warn:#ef5a64; --warn-soft:#3b1d21; color-scheme:dark}
 *{box-sizing:border-box}
 a{color:var(--accent)}a.btn{color:inherit;text-decoration:none;display:inline-block}
@@ -107,7 +107,7 @@ td.num,th.num{white-space:nowrap;text-align:right;font-family:var(--f-mono);font
 .qcard{border:0;border-top:1px solid var(--line);border-radius:0;padding:18px 0 6px;display:flex;flex-direction:column;gap:10px;background:none}
 .qcard header{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
 .qcard .no{font-family:var(--f-mono);font-weight:500;font-size:16px}
-.qcard pre{margin:0;white-space:pre-wrap;font-family:var(--f-body);background:none;border:0;border-radius:0;padding:0;font-size:13.5px;line-height:1.7}
+.shl{font-weight:700;color:var(--accent);margin:8px 0 2px}.sol-ed{display:flex;flex-direction:column;gap:8px}.solimg{margin:6px 0}.solimg img{max-width:100%;border:1px solid var(--line);border-radius:6px;display:block;margin-bottom:4px}.pastebox{border:1px dashed var(--line);border-radius:6px;padding:6px 10px;cursor:text}.qcard pre{margin:0;white-space:pre-wrap;font-family:var(--f-body);background:none;border:0;border-radius:0;padding:0;font-size:13.5px;line-height:1.7}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 .empty{color:var(--muted);padding:18px;text-align:center;border:1px dashed var(--line);border-radius:8px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
@@ -448,7 +448,7 @@ function viewReport(){
   const simP=`<section class="panel"><header><h3>자료 유사도</h3><span class="hint">${done.length?`거의 동일 ${n1} · 변형 ${n2} · 신유형 ${n3}`:''}</span>${hbtn('sim')}</header>${done.length?`<div class="vwrap"><div class="vplot"><div class="vline" style="bottom:calc(22px + var(--vh,180px) * ${T.t1/100})"><em>${T.t1}% 거의 동일</em></div><div class="vline" style="bottom:calc(22px + var(--vh,180px) * ${T.t2/100})"><em>${T.t2}% 변형</em></div><div class="vcols">${pts.map(vcol).join('')}</div></div></div><p class="hint">가로는 문항 번호, 세로는 가장 비슷한 자료와의 유사도(%)입니다. 막대 색은 그 자료의 종류이고, ${T.t2}% 미만은 회색(신유형)입니다. 막대에 마우스를 올리면 시험 문제와 자료 문제가 나란히 보이고, 막대를 누르면 [자료와 문항 비교]에 넣을 문제를 고를 수 있습니다.</p><div class="vlgs">${legend||'<span class="hint">40% 이상으로 비슷한 자료가 없습니다.</span>'}<div class="vlg"><i style="background:var(--k-none)"></i><b>신유형</b><span class="hint">${T.t2}% 미만</span></div></div>`:'<div class="empty">유사도가 입력되지 않았습니다. 부교재·학교 프린트·교과서를 올린 뒤 [시험 입력]에서 자료 기준 분석을 실행하세요.</div>'}</section>`;
   const kq=a.keyQ.map(q=>`<article class="qcard"><header><span class="no">${q.no}번</span><span class="pill">${esc(q.type==='객관'?'객관식':'서답형')}</span><span class="pill ${isHigh(q)?'hot':''}">${esc(q.diff)}</span><span class="pill">${fmt(q.score,1)}점</span>${q.correctRate!=null?`<span class="pill ${q.correctRate<=40?'hot':'good'}">정답률 ${q.correctRate}%</span>`:''}${q.discrim?'<span class="pill hot">변별 문항</span>':''}<span class="hint">${esc(q.unit)} · ${esc(q.source)}${q.ref?' · '+esc(q.ref):''}</span></header>
     <div class="qbody"><div>${qvisual(q)}</div><div style="display:flex;flex-direction:column;gap:8px;min-width:0">
-    ${q.topic?`<div><b>출제 포인트</b> ${esc(q.topic)}</div>`:''}${q.simSchool!=null?`<div class="hint">학교 자료 유사도 ${pc(q.simSchool)}${q.ref?' · 참고 '+esc(q.ref):''}</div>`:''}
+    ${q.topic?`<div><b>출제 포인트</b> ${esc(q.topic)}</div>`:''}${q.refSchool&&q.simSchool!=null?`<div class="hint">학교 자료 유사도 ${pc(q.simSchool)} · ${esc(q.refSchool)}</div>`:''}
     ${ui.editSol===q.id?`<div class="sol-ed"><b class="shl">문항 분석</b><textarea id="anbox" rows="6" placeholder="왜 변별력 있는 문항으로 골랐는지, 학교 프린트와 얼마나 비슷했는지, 이 문제가 갖는 의미 등">${esc(q.analysis||'')}</textarea><b class="shl">풀이 (학원 풀이와 정석 풀이 비교, 수업에서 한 간략한 풀이 등)</b><div class="solimgs">${(q.solImgs||[]).map(sid=>`<div class="solimg"><img data-qimg="${sid}" data-solimg="1" alt="풀이 이미지"><button class="btn sm danger noprint" data-act="sol-img-del" data-id="${q.id}" data-path="${sid}">이미지 삭제</button></div>`).join('')}</div><div class="st noprint"><label class="btn sm pri">손글씨 풀이 이미지 올리기<input type="file" accept="image/*" multiple hidden data-solfile="${q.id}"></label><span class="hint pastebox" tabindex="0" data-pastesol="${q.id}">여기를 클릭한 뒤 Ctrl+V로 캡처 이미지를 붙여넣을 수도 있습니다</span></div><textarea id="solbox" rows="4" placeholder="글로 적을 풀이가 있으면 적으세요(선택). 수식은 $ 사이에 LaTeX로 적습니다.">${esc(solClean(q.solution))}</textarea><div class="st noprint"><button class="btn sm pri" data-act="sol-save" data-id="${q.id}">저장</button><button class="btn sm" data-act="sol-cancel">닫기</button><span class="hint">이미지는 올리는 즉시 저장됩니다. 글은 [저장]을 눌러야 저장됩니다.</span></div></div>`:`${q.analysis?`<div class="shl">문항 분석</div><pre>${solHtml(q.analysis)}</pre>`:''}${(q.solImgs&&q.solImgs.length)||q.solution?`<div class="shl">풀이</div>${(q.solImgs||[]).map(sid=>`<div class="solimg"><img data-qimg="${sid}" data-solimg="1" alt="풀이 이미지"></div>`).join('')}${q.solution?`<pre>${solHtml(q.solution)}</pre>`:''}`:''}${!q.analysis&&!q.solution&&!(q.solImgs&&q.solImgs.length)?'<div class="hint">문항 분석과 풀이가 아직 없습니다. 아래 [풀이·분석 수정]에서 직접 적고 손글씨 풀이 이미지를 올리세요.</div>':''}<div class="st noprint"><button class="btn sm" data-act="sol-edit" data-id="${q.id}">풀이·분석 수정</button></div>`}</div></div></article>`).join('');
   const kP=`<section class="panel"><header><h3>주요문항 설명 및 풀이</h3>${hbtn('key')}</header>${kq||'<div class="empty">주요·변별 표시를 한 문항이나 난이도 최상 문항이 여기에 나타납니다.</div>'}</section>`;
   const cq=[...a.qs].filter(q=>q.cmp&&q.simBest!=null&&(q.refImg||IMGS['ref_'+q.id])).sort((x,y)=>x.no-y.no);
@@ -1003,8 +1003,10 @@ const isEasy=q=>q.diff==='하'||q.diff==='중'||(q.score!=null&&Number(q.score)<
 const SCHOOL_K=['학교 프린트','부교재','전년도 기출'];
 /* 학원 자료 후보 중 반영할 것을 고릅니다. 학원 자료 유사도가 min(변형 기준) 이상일 때만 돌려줍니다. */
 const isAcaKind=k=>k==='학원 자료'||k==='직전보충';
+const ACA_MARGIN=20; /* 학원 자료가 다른 자료보다 이 값 이상 덜 비슷하면, 학원 자료 우선 규칙을 쓰지 않고 더 비슷한 자료를 씁니다 */
 function acaPick(list,o,min){
   const sim=clamp(o.simAcademy);if(sim==null||sim<min)return null;
+  const other=clamp(o.simBest);if(other!=null&&sim<other-ACA_MARGIN)return null;
   let cd=list[Number(o.ca)-1];
   if(!cd||!isAcaKind(cd.f.kind))cd=list.filter(c=>isAcaKind(c.f.kind)).sort((a,b)=>b.score-a.score)[0];
   return cd?{cd,sim}:null;
@@ -1034,13 +1036,13 @@ async function matchExam(e){
     log(`  Claude가 유사도 판단 중 (${i+1}/${bs.length})`);
     const body=bs[i].map((q,k)=>`### 문항 k=${k+1}  (${q.type==='' ? '' : q.type==="서답" ? "서답형" : "객관식"}, 난이도 ${q.diff}, 배점 ${q.score??"?"}점, 단원 ${q.unit||"?"}, 유형 ${q.topic||"?"})${isEasy(q)?"  ※ 기본 문항: 신유형으로 판단하지 마세요":""}\n본문: ${q.stem.slice(0,400)}\n후보:\n`+cand.get(q.id).map((c,j)=>`  (${j+1}) 종류=${c.f.kind} / 자료명=${c.f.name}${c.pg?' / '+c.pg+'쪽':''} / 글자겹침=${Math.round(c.score*100)}%\n      발췌: ${c.ex}`).join('\n')).join('\n\n');
     const r=await ask(`한국 중·고등 수학 시험 문항과 업로드된 자료의 후보 발췌를 비교해, 각 문항의 출처와 자료 유사도를 판단하세요. JSON 배열만 출력하세요.
-원소: {"k":문항 번호,"source":"교과서"|"학교프린트"|"전년도 기출"|"부교재"|"모의고사 기출"|"학원자료"|"신유형·창작","ref":"가장 유사한 자료명(30 이상일 때만, 없으면 빈 문자열)","c":ref와 같은 후보의 괄호 번호 (1)(2)… 중 숫자(없으면 0),"simBest":0~100,"simSchool":0~100 또는 null,"simAcademy":0~100 또는 null,"ca":학원 자료 후보 중 가장 유사한 후보의 괄호 번호(학원 자료 후보가 없으면 0),"note":"같은 점과 달라진 점 한 줄(50자 이내)"}
+원소: {"k":문항 번호,"source":"교과서"|"학교프린트"|"전년도 기출"|"부교재"|"모의고사 기출"|"학원자료"|"신유형·창작","ref":"가장 유사한 자료명(30 이상일 때만, 없으면 빈 문자열)","c":ref와 같은 후보의 괄호 번호 (1)(2)… 중 숫자(없으면 0),"simBest":0~100,"simSchool":0~100 또는 null,"simAcademy":0~100 또는 null,"ca":학원 자료 후보 중 가장 유사한 후보의 괄호 번호(학원 자료 후보가 없으면 0),"cs":종류가 학교 프린트·부교재·전년도 기출인 후보 중 가장 유사한 후보의 괄호 번호(없으면 0),"note":"같은 점과 달라진 점 한 줄(50자 이내)"}
 유사도 기준: 문제 구조·조건·수치까지 사실상 같으면 90 이상, 수치나 상황만 바꾼 변형 70~89, 같은 단원·유형이고 같은 풀이 아이디어를 쓰는 문제 50~69, 같은 개념을 다루지만 풀이가 다르면 30~49, 거의 무관 0~29.
 변형 판단 방법(아주 면밀히 하세요): 시험 문항과 각 후보 발췌를 하나씩 직접 대조하세요. 시험 문항이 발췌 속 어떤 문제의 (1) 숫자·계수·상수만 바뀐 것, (2) 문자(변수·함수 이름)나 상황만 바뀐 것, (3) 조건 하나를 더하거나 바꾼 것, (4) 구하는 값이나 묻는 방식만 바뀐 것, (5) 선지·보기의 구성만 바뀐 것이면 모두 같은 문제의 변형입니다. 이런 문항은 풀이 구조가 같으므로 숫자와 조건이 달라도 70~89, 사실상 같으면 90 이상을 주세요. 후보 발췌에는 여러 문제가 섞여 있거나 앞뒤가 잘려 있을 수 있으니, 발췌 안에서 가장 비슷한 문제 하나를 찾아 그 기준으로 판단하세요. 글자겹침 점수가 낮아도 수식 구조(함수 형태, 조건의 종류, 구하는 대상)가 같으면 높게 주세요. 반대로 같은 단원이라는 이유만으로 높은 점수를 주지는 마세요. note에는 같은 점과 달라진 점(예: 계수 2→3, 조건 추가)을 한 줄로 쓰세요.
-이 지역 학교 시험은 교과서·학교 프린트·부교재의 문항이나 예제를 그대로 가져오거나 수치와 조건을 바꿔 출제하는 경우가 매우 많습니다. 후보 발췌와 같은 단원·같은 유형이고 풀이 흐름이 같으면 수치·도형·표현이 달라도 변형(70 이상)으로 후하게 판단하세요. 글자겹침 점수는 낮아도 같은 유형이면 높게 줄 수 있습니다. 확실히 관련이 없을 때만 낮게 주세요.
-배점이 낮거나 난이도가 하·중인 기본 문항(※ 표시)은 신유형일 가능성이 거의 없습니다. 이런 문항은 후보 발췌 중에서 같은 개념과 같은 유형의 문제를 반드시 찾아 가장 가까운 후보를 ref로 쓰고, 신유형으로 답하지 마세요. 단순한 식 계산이나 개념 확인 문항은 식·수치·계수가 달라도 문제 유형이 같으면 같은 문제로 봅니다. 예를 들어 음의 무한대로 가는 극한에서 절댓값이 포함된 함수의 극한값을 구하는 문제는 식이 달라도 같은 유형이므로 70 이상으로 판단합니다. 발췌가 문제 일부만 담고 있어도 같은 유형이면 같은 문제로 보세요. 신유형은 난이도 상·최상이면서 후보 어디에도 같은 유형이 없을 때만 쓰세요.
-simSchool은 종류가 학교 프린트, 부교재, 전년도 기출인 후보 중 최고 유사도(전년도 기출은 이 학교의 지난 시험 문항이므로, 같은 문항이 반복 출제됐는지를 중점으로 보세요), 종류가 직전보충인 후보도 학원 자료로 취급합니다. simAcademy는 학원 자료 후보 중 최고 유사도이고 ca는 그 후보의 번호입니다. 해당 종류의 후보가 없으면 null.
-학원 자료는 이 학원이 시험 대비로 직접 가르친 자료이므로 가장 꼼꼼히, 가장 후하게 비교하세요. 학원 자료 후보 하나하나를 모두 살펴보고, 같은 단원에서 같은 개념이나 같은 풀이 아이디어를 쓰면 수치·식·표현이 달라도 70 이상, 같은 단원의 비슷한 유형이면 50 이상을 주세요. 단원이나 개념이 전혀 다른 경우에만 낮게 주세요.
+이 지역 학교 시험은 교과서·학교 프린트·부교재의 문항이나 예제를 그대로 가져오거나 수치와 조건을 바꿔 출제하는 경우가 많습니다. 그래서 위 변형 기준에 해당하면 높게 주되, 후보와 문제 구조(함수의 형태, 조건의 종류, 구하는 대상)가 다르면 같은 단원이어도 낮게 주세요. 단원·개념만 같고 풀이 구조가 다르면 30~49, 구조도 다르면 29 이하입니다. 후보 중 어느 것과도 구조가 같지 않으면 simBest·simSchool·simAcademy를 모두 낮게(0~29) 쓰고 source는 "신유형·창작", ref는 빈 문자열로 답하세요. 근거 없이 후하게 주지 마세요.
+배점이 낮거나 난이도가 하·중인 기본 문항(※ 표시)은 교과서·교재의 같은 유형 문제인 경우가 많으니 후보를 꼼꼼히 대조하세요. 식·수치·계수가 달라도 문제 유형과 풀이 구조가 같으면 같은 문제로 봅니다. 다만 같은 유형의 후보가 정말 없으면 억지로 연결하지 말고 낮게 주세요.
+simSchool은 종류가 학교 프린트, 부교재, 전년도 기출인 후보 중 최고 유사도(전년도 기출은 이 학교의 지난 시험 문항이므로, 같은 문항이 반복 출제됐는지를 중점으로 보세요)입니다. 그런 후보가 문항과 무관하면 0에 가깝게 쓰세요. 종류가 직전보충인 후보도 학원 자료로 취급합니다. simAcademy는 학원 자료 후보 중 최고 유사도이고 ca는 그 후보의 번호입니다. 해당 종류의 후보가 없으면 null.
+학원 자료는 이 학원이 시험 대비로 직접 가르친 자료이므로 학원 자료 후보를 하나하나 꼼꼼히 대조하세요. 같은 단원에서 같은 개념과 같은 풀이 구조를 쓰는 문제는 수치·식·표현이 달라도 70 이상을 주세요. 단원만 같고 구조가 다르면 30~49로 두고, 구조도 다르면 29 이하로 쓰세요. 학교 프린트·전년도 기출과 학원 자료에 모두 같은 문제가 있으면 둘 다 높게 주세요.
 source는 학원 자료를 제외한 후보 중 유사도가 30 이상이면서 가장 유사한 후보의 종류입니다. 그런 후보가 없으면 "신유형·창작". ref도 같은 후보의 자료명입니다. simBest는 학원 자료를 제외한 모든 후보(교과서 포함) 중 최고 유사도입니다.
 
 ${body}`);
@@ -1059,6 +1061,7 @@ ${body}`);
         if(!toAca&&(q.refImg||IMGS['ref_'+q.id])){if(q.refFile!==nf||q.refPage!==np){q.ref=oldRef||'';if(q.ref)q.source=srcOf(q,e.schoolId);if(aca&&q.refManual){q.simBest=clamp(o.simBest);q.source=srcOf(q,e.schoolId)}}}
         else{q.refFile=nf;q.refPage=np;q.refPage2=ok?cd.pg2:undefined;q.refAll=ok&&cd.all?true:undefined}}q.simNote=String(o.note||'').slice(0,100);
       q.simSchool=SCHOOL_K.some(k=>kinds.has(k))?clamp(o.simSchool)??0:null;
+      {const cs=list[Number(o.cs)-1];q.refSchool=(cs&&SCHOOL_K.includes(cs.f.kind)&&(q.simSchool||0)>=thr().t2)?cs.f.name:''}
       q.simAcademy=(kinds.has('학원 자료')||kinds.has('직전보충'))?clamp(o.simAcademy)??0:null;
       if(aca)q.simAcademy=Math.max(q.simAcademy||0,aca.sim);
     });
@@ -1175,7 +1178,7 @@ async function uploadBatch(items){
   for(const {f,u} of items){
     if(ctl.signal.aborted)break;
     const isEx=u.kind==='시험지';
-    const rec={id:uid(),name:f.name,kind:u.kind,schoolId:u.schoolId||'',level:u.schoolId?undefined:((u.grade||'')[0]==='중'?'중':'고'),grade:u.grade,subject:u.subject,size:f.size,addedAt:Date.now(),status:'읽는 중'};
+    const rec={id:uid(),name:f.name.replace(/\.pdf$/i,''),kind:u.kind,schoolId:u.schoolId||'',level:u.schoolId?undefined:((u.grade||'')[0]==='중'?'중':'고'),grade:u.grade,subject:u.subject,size:f.size,addedAt:Date.now(),status:'읽는 중'};
     if(u.kind==='전년도 기출'&&u.year)rec.year=u.year;
     try{
       log(`▶ ${f.name} · ${u.kind}`);
