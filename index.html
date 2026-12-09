@@ -229,7 +229,7 @@ const AUTHORS=['FELIX','CELINA','DAVE','LUCAS','LIA'];
 const SUBJECTS=['수학','공통수학1','공통수학2','대수','미적분Ⅰ','확률과 통계','기하','미적분Ⅱ','경제 수학','인공지능 수학','직업 수학','수학과 문화'];
 const subjOpts=(cur,blank)=>{const l=[...(blank?['']:[]),...SUBJECTS];if(cur&&!l.includes(cur))l.push(cur);return l};
 const LEVELS=['하','중','상','최상'], SOURCES=['교과서','학교프린트','전년도 기출','부교재','모의고사 기출','학원자료','신유형·창작'];
-const TABS=[['status','현황판'],['upload','자료 업로드'],['exam','시험 입력'],['report','분석 리포트'],['compare','학교 비교']];
+const TABS=[['status','현황판'],['upload','자료 업로드'],['exam','시험 입력'],['pre','직전보충 자료'],['report','분석 리포트'],['compare','학교 비교']];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
 const pc=v=>v==null||v===''?'-':fmt(v)+'%';
@@ -321,7 +321,7 @@ const schoolOf=id=>S.schools.find(s=>s.id===id);
 /* 교과서 출판사는 학교 자료의 교과서 표(학년·과목별)가 유일한 원본입니다. 시험에서는 그 값을 읽고, 시험에서 고치면 같은 표를 고칩니다. */
 const bookRow=e=>{const s=schoolOf(e.schoolId);return s?s.textbooks.find(x=>x.grade===e.grade&&x.subject===e.subject):null};
 /* 출처는 참고자료(ref)로 찾은 실제 파일의 종류를 따릅니다. 같은 자료가 어떤 문항에서는 교과서, 어떤 문항에서는 학교 프린트로 갈리지 않게 합니다 */
-const KIND2SRC={'교과서':'교과서','학교 프린트':'학교프린트','부교재':'부교재','전년도 기출':'전년도 기출','모의고사 기출':'모의고사 기출','학원 자료':'학원자료'};
+const KIND2SRC={'교과서':'교과서','학교 프린트':'학교프린트','부교재':'부교재','전년도 기출':'전년도 기출','모의고사 기출':'모의고사 기출','학원 자료':'학원자료','직전보충':'학원자료'};
 function srcOf(q,schoolId){
   if(q.ref){const fs=S.files.filter(f=>f.name===q.ref&&f.kind!=='시험지'),f=fs.find(x=>x.schoolId===schoolId)||fs.find(x=>!x.schoolId)||fs[0];if(f&&KIND2SRC[f.kind])return KIND2SRC[f.kind]}
   return q.source;
@@ -532,7 +532,7 @@ function applyDefaultLogo(){logoFromSrc(DEFAULT_LOGO,u=>{S.cover.logo=u;save();i
 function render(){
   ensure();document.getElementById('brand-logo').innerHTML=logoHtml();
   document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-act="tab" data-id="${k}" aria-selected="${ui.tab===k}">${l}</button>`).join('');
-  document.getElementById('main').innerHTML=({upload:viewUpload,status:viewStatus,exam:viewExam,report:viewReport,compare:viewCompare})[ui.tab]();
+  document.getElementById('main').innerHTML=({upload:viewUpload,status:viewStatus,exam:viewExam,pre:viewPre,report:viewReport,compare:viewCompare})[ui.tab]();
   hydrateImgs();
 }
 
@@ -551,6 +551,9 @@ document.addEventListener('click',ev=>{
   else if(act==='kpi-cancel'){ui.editKpi=null;render()}
   else if(act==='kpi-reset'){const e=S.exams.find(x=>x.id===ui.rep);if(e&&e.kpiOv){delete e.kpiOv[id];save()}ui.editKpi=null;render()}
   else if(act==='kpi-save'){const e=S.exams.find(x=>x.id===ui.rep),i=document.getElementById('kpi-in');if(e&&i){e.kpiOv=e.kpiOv||{};if(i.value.trim()==='')delete e.kpiOv[id];else e.kpiOv[id]=Number(i.value);save()}ui.editKpi=null;render()}
+  else if(act==='pre-find'){const xid=ui.pre;job(async()=>{const e=S.exams.find(x=>x.id===xid);if(e)await findPre(e)},xid)}
+  else if(act==='pre-remove'){const q=solQ(id);if(q&&q.pre){delete q.pre;q.preAt=q.preAt||Date.now();save();render()}}
+  else if(act==='pre-img'){const q=solQ(id);if(q&&q.pre){b.disabled=true;b.textContent='찾는 중…';ctl=new AbortController();initApis().then(()=>makePreImg(q)).then(ok=>{save();render();if(!ok)toast('직전보충 자료에서 같은 문제를 찾지 못했습니다.')}).catch(x=>{toast(errMsg(x));render()})}}
   else if(act==='sol-edit'){ui.editSol=id;render()}
   else if(act==='sol-cancel'){ui.editSol=null;render()}
   else if(act==='sol-save'){const q=solQ(id);if(q){grabSol(q);q.solution=(q.solution||'').trim();q.analysis=(q.analysis||'').trim();ui.editSol=null;save();render()}}
@@ -617,6 +620,7 @@ document.addEventListener('change',ev=>{
   if(t.dataset.actChange==='pick-school'){ui.school=t.value;render();return}
   if(t.dataset.actChange==='pick-exam'){ui.exam=t.value;render();return}
   if(t.dataset.actChange==='pick-rep'){ui.rep=t.value;render();return}
+  if(t.dataset.actChange==='pick-pre'){ui.pre=t.value;render();return}
   if(t.dataset.c){ui.cmp[t.dataset.c]=t.value;render();return}
   if(t.dataset.p){
     const parts=t.dataset.p.split('/'),last=parts.pop(),o=walk(parts);if(!o)return;
@@ -675,8 +679,8 @@ async function download(name,data){
 }
 
 /* ---------- 업로드 화면 ---------- */
-const FILE_KINDS=['시험지','전년도 기출','교과서','학교 프린트','부교재','모의고사 기출','학원 자료'];
-const KIND_HELP={'시험지':'학교 시험지. 올리면 문항을 읽어 시험 입력표를 자동으로 채웁니다.','전년도 기출':'이 학교의 지난 시험지. 분석지의 시험 문항으로 들어가지 않고, 올해 문항과 비교하는 출처 분석 자료로만 쓰입니다.','교과서':'교과서 본문·예제·연습문제','학교 프린트':'수업 중 배부된 학교 프린트·학습지','부교재':'학교가 지정한 부교재·워크북','모의고사 기출':'모의고사·평가원·교육청 기출','학원 자료':'우리 학원 교재와 프린트'};
+const FILE_KINDS=['시험지','전년도 기출','교과서','학교 프린트','부교재','모의고사 기출','학원 자료','직전보충'];
+const KIND_HELP={'시험지':'학교 시험지. 올리면 문항을 읽어 시험 입력표를 자동으로 채웁니다.','전년도 기출':'이 학교의 지난 시험지. 분석지의 시험 문항으로 들어가지 않고, 올해 문항과 비교하는 출처 분석 자료로만 쓰입니다.','교과서':'교과서 본문·예제·연습문제','학교 프린트':'수업 중 배부된 학교 프린트·학습지','부교재':'학교가 지정한 부교재·워크북','모의고사 기출':'모의고사·평가원·교육청 기출','학원 자료':'우리 학원 교재와 프린트','직전보충':'시험 직전에 따로 나눠 준 보충 자료. [직전보충 자료] 탭에서 "시험 전날 한 것이 시험에 나왔는지"를 따로 보여 주고, 일반 분석에서는 학원 자료로 취급합니다.'};
 const jobPanel=()=>`<div style="display:flex;flex-direction:column;gap:6px"><div class="st"><b>진행 상황</b>${busy?'<button class="btn sm danger" data-act="stop-job">중단</button>':''}</div><pre class="log" id="joblog">${esc(ui.log.join('\n'))}</pre></div>`;
 const COMMON='__common',COM_M='__common_mid',COM_P='__common_',comId=g=>COM_P+(GRADES.includes(g)?g:'고1'),comGrade=id=>String(id).slice(COM_P.length),isCom=id=>typeof id==='string'&&id.startsWith(COMMON);
 /* 공통 자료는 학년(중1~고3)별로 나눕니다. 학년이 비어 있는 옛 자료는 구분(중/고)의 1학년으로 봅니다. */
@@ -734,7 +738,7 @@ function addPending(fs){
   ui.pending.push(...ok.map(f=>({file:f,meta:makeMeta(f)})));render();
 }
 /* 파일 이름에서 학교·학년·과목·연도·학기·시험·자료 종류를 읽어 확인표를 미리 채웁니다 */
-const VISUAL_KINDS=['시험지','전년도 기출','학교 프린트','모의고사 기출'];
+const VISUAL_KINDS=['시험지','전년도 기출','학교 프린트','모의고사 기출','직전보충'];
 const COMMON_KINDS=['학원 자료','모의고사 기출'];
 function parseName(name){
   const n=name.replace(/\.[^.]+$/,''),o={};
@@ -755,7 +759,8 @@ function parseName(name){
   else if(/대수/.test(n))o.subject='대수';
   else if(/확률과\s?통계|확통/.test(n))o.subject='확률과 통계';
   else if(/기하/.test(n))o.subject='기하';
-  if(/교과서/.test(n))o.kind='교과서';
+  if(/직전\s?보충/.test(n))o.kind='직전보충';
+  else if(/교과서/.test(n))o.kind='교과서';
   else if(/부교재|워크북/.test(n))o.kind='부교재';
   else if(/프린트|학습지/.test(n))o.kind='학교 프린트';
   else if(/모의고사|모평|학평/.test(n))o.kind='모의고사 기출';
@@ -971,10 +976,11 @@ function chunksOf(f,t){
 const isEasy=q=>q.diff==='하'||q.diff==='중'||(q.score!=null&&Number(q.score)<=4.5);
 const SCHOOL_K=['학교 프린트','부교재','전년도 기출'];
 /* 학원 자료 후보 중 반영할 것을 고릅니다. 학원 자료 유사도가 min(변형 기준) 이상일 때만 돌려줍니다. */
+const isAcaKind=k=>k==='학원 자료'||k==='직전보충';
 function acaPick(list,o,min){
   const sim=clamp(o.simAcademy);if(sim==null||sim<min)return null;
   let cd=list[Number(o.ca)-1];
-  if(!cd||cd.f.kind!=='학원 자료')cd=list.filter(c=>c.f.kind==='학원 자료').sort((a,b)=>b.score-a.score)[0];
+  if(!cd||!isAcaKind(cd.f.kind))cd=list.filter(c=>isAcaKind(c.f.kind)).sort((a,b)=>b.score-a.score)[0];
   return cd?{cd,sim}:null;
 }
 async function matchExam(e){
@@ -992,7 +998,7 @@ async function matchExam(e){
     const qg=grams(norm(q.stem),2);if(qg.size<8)return;
     const per=idx.map(({f,ch})=>{let best=0,bi=-1;ch.forEach((c,i)=>{let h=0;for(const x of qg)if(c.g.has(x))h++;const s=h/qg.size;if(s>best){best=s;bi=i}});return{f,score:best,ex:bi>=0?ch[bi].ex:'',pg:bi>=0?ch[bi].pg:0,pg2:bi>=0?ch[bi].pg2:0}}).sort((a,b)=>b.score-a.score);
     const pick=per.slice(0,isEasy(q)?8:4);kinds.forEach(k=>{const b=per.find(p=>p.f.kind===k);if(b&&!pick.includes(b))pick.push(b)});
-    per.filter(p=>p.f.kind==='학원 자료').slice(0,5).forEach(p=>{if(!pick.includes(p))pick.push(p)});
+    per.filter(p=>isAcaKind(p.f.kind)).slice(0,5).forEach(p=>{if(!pick.includes(p))pick.push(p)});
     cand.set(q.id,pick);
   });
   const targets=withStem.filter(q=>cand.has(q.id)),bs=batches(targets,8);
@@ -1004,7 +1010,7 @@ async function matchExam(e){
 유사도 기준: 문제 구조·조건·수치까지 사실상 같으면 90 이상, 수치나 상황만 바꾼 변형 70~89, 같은 단원·유형이고 같은 풀이 아이디어를 쓰는 문제 50~69, 같은 개념을 다루지만 풀이가 다르면 30~49, 거의 무관 0~29.
 이 지역 학교 시험은 교과서·학교 프린트·부교재의 문항이나 예제를 그대로 가져오거나 수치와 조건을 바꿔 출제하는 경우가 매우 많습니다. 후보 발췌와 같은 단원·같은 유형이고 풀이 흐름이 같으면 수치·도형·표현이 달라도 변형(70 이상)으로 후하게 판단하세요. 글자겹침 점수는 낮아도 같은 유형이면 높게 줄 수 있습니다. 확실히 관련이 없을 때만 낮게 주세요.
 배점이 낮거나 난이도가 하·중인 기본 문항(※ 표시)은 신유형일 가능성이 거의 없습니다. 이런 문항은 후보 발췌 중에서 같은 개념과 같은 유형의 문제를 반드시 찾아 가장 가까운 후보를 ref로 쓰고, 신유형으로 답하지 마세요. 단순한 식 계산이나 개념 확인 문항은 식·수치·계수가 달라도 문제 유형이 같으면 같은 문제로 봅니다. 예를 들어 음의 무한대로 가는 극한에서 절댓값이 포함된 함수의 극한값을 구하는 문제는 식이 달라도 같은 유형이므로 70 이상으로 판단합니다. 발췌가 문제 일부만 담고 있어도 같은 유형이면 같은 문제로 보세요. 신유형은 난이도 상·최상이면서 후보 어디에도 같은 유형이 없을 때만 쓰세요.
-simSchool은 종류가 학교 프린트, 부교재, 전년도 기출인 후보 중 최고 유사도(전년도 기출은 이 학교의 지난 시험 문항이므로, 같은 문항이 반복 출제됐는지를 중점으로 보세요), simAcademy는 학원 자료 후보 중 최고 유사도이고 ca는 그 후보의 번호입니다. 해당 종류의 후보가 없으면 null.
+simSchool은 종류가 학교 프린트, 부교재, 전년도 기출인 후보 중 최고 유사도(전년도 기출은 이 학교의 지난 시험 문항이므로, 같은 문항이 반복 출제됐는지를 중점으로 보세요), 종류가 직전보충인 후보도 학원 자료로 취급합니다. simAcademy는 학원 자료 후보 중 최고 유사도이고 ca는 그 후보의 번호입니다. 해당 종류의 후보가 없으면 null.
 학원 자료는 이 학원이 시험 대비로 직접 가르친 자료이므로 가장 꼼꼼히, 가장 후하게 비교하세요. 학원 자료 후보 하나하나를 모두 살펴보고, 같은 단원에서 같은 개념이나 같은 풀이 아이디어를 쓰면 수치·식·표현이 달라도 70 이상, 같은 단원의 비슷한 유형이면 50 이상을 주세요. 단원이나 개념이 전혀 다른 경우에만 낮게 주세요.
 source는 학원 자료를 제외한 후보 중 유사도가 30 이상이면서 가장 유사한 후보의 종류입니다. 그런 후보가 없으면 "신유형·창작". ref도 같은 후보의 자료명입니다. simBest는 학원 자료를 제외한 모든 후보(교과서 포함) 중 최고 유사도입니다.
 
@@ -1019,12 +1025,12 @@ ${body}`);
       q.source=srcOf(q,e.schoolId);{const cd=aca?aca.cd:list[Number(o.c)-1],ok=!!(cd&&q.ref&&cd.pg),nf=ok?cd.f.id:undefined,np=ok?cd.pg:undefined;
         /* 자료 문제 사진이 이미 있으면 재분석해도 사진과 그 연결(자료명·쪽)을 그대로 둡니다. 바꾸려면 막대에서 [자료 문제 찾기]를 누르거나 캡처를 붙여넣으세요. */
         /* 예외: 학원 자료가 이겼는데 기존 사진이 다른 종류의 자료면(직접 붙여넣은 사진 제외) 학원 자료 사진으로 다시 만듭니다 */
-        const toAca=!!(aca&&!q.refManual&&S.files.find(x=>x.id===q.refFile)?.kind!=='학원 자료');
+        const toAca=!!(aca&&!q.refManual&&!isAcaKind(S.files.find(x=>x.id===q.refFile)?.kind));
         if(toAca){q.refImg=false;delete IMGS['ref_'+q.id];q.refPageShown=undefined}
         if(!toAca&&(q.refImg||IMGS['ref_'+q.id])){if(q.refFile!==nf||q.refPage!==np){q.ref=oldRef||'';if(q.ref)q.source=srcOf(q,e.schoolId);if(aca&&q.refManual){q.simBest=clamp(o.simBest);q.source=srcOf(q,e.schoolId)}}}
         else{q.refFile=nf;q.refPage=np;q.refPage2=ok?cd.pg2:undefined;q.refAll=ok&&cd.all?true:undefined}}q.simNote=String(o.note||'').slice(0,80);
       q.simSchool=SCHOOL_K.some(k=>kinds.has(k))?clamp(o.simSchool)??0:null;
-      q.simAcademy=kinds.has('학원 자료')?clamp(o.simAcademy)??0:null;
+      q.simAcademy=(kinds.has('학원 자료')||kinds.has('직전보충'))?clamp(o.simAcademy)??0:null;
       if(aca)q.simAcademy=Math.max(q.simAcademy||0,aca.sim);
     });
     save();
@@ -1165,6 +1171,89 @@ function hydrateImgs(){
     if(u)document.querySelectorAll(`img[data-qimg="${el.dataset.qimg}"]`).forEach(x=>{x.onload=()=>{if(x.dataset.solimg){x.style.maxWidth='100%';return}x.style.width=Math.round(x.naturalWidth*QSCALE*imgScale(x.dataset.qimg))+'px'};x.src=u});
     else el.replaceWith(Object.assign(document.createElement('div'),{className:'hint',textContent:'문항 이미지를 불러오지 못했습니다.'}));
   });
+}
+/* ---------- 탭: 직전보충 자료 (시험 전날 한 것이 시험에 나왔는지) ---------- */
+function preMats(e){return S.files.filter(f=>f.kind==='직전보충'&&(f.schoolId?f.schoolId===e.schoolId:(!levelOfSchool(e.schoolId)||fLevel(f)===levelOfSchool(e.schoolId)))&&(!f.grade||!e.grade||f.grade===e.grade))}
+function viewPre(){
+  if(!S.exams.find(e=>e.id===ui.pre))ui.pre=(S.exams.find(e=>e.id===ui.rep)||S.exams[0]||{}).id||null;
+  const e=S.exams.find(x=>x.id===ui.pre);
+  const pick=`<section class="panel"><header><h3>직전보충 자료</h3><div class="st"><button class="btn sm pri" data-act="pre-find" ${e?'':'disabled'}>직전보충 적중 찾기</button></div></header><select id="pre-pick" data-act-change="pick-pre" aria-label="시험 선택">${S.exams.map(x=>`<option value="${x.id}"${x.id===ui.pre?' selected':''}>${esc(examLabel(x))}</option>`).join('')||'<option>시험 없음</option>'}</select><p class="hint">시험 전날 따로 나눠 준 직전보충 자료와 시험 문항을 비교해, 그 자료에서 나온 문제를 모아 보여 줍니다. [자료 업로드]에서 종류를 <b>직전보충</b>으로 올리거나 바꾸면 이 시험에 쓰입니다.</p></section>`;
+  if(!e)return pick+'<div class="empty">시험을 먼저 추가하세요.</div>';
+  const mats=preMats(e),T=thr();
+  const matP=`<section class="panel"><header><h3>이 시험에 쓰이는 직전보충 자료 (${mats.length})</h3></header>${mats.length?mats.map(f=>`<div class="vlg"><b>${esc(f.name)}</b><span class="hint">${esc(f.grade||'')} ${esc(f.subject||'')} · ${f.chars?fmt(f.chars,0)+'자 읽음':'읽지 못함'}</span></div>`).join(''):'<div class="empty">이 학교·학년의 직전보충 자료가 없습니다. [자료 업로드]에서 자료의 종류를 <b>직전보충</b>으로 바꿔 주세요.</div>'}</section>`;
+  const hits=e.questions.filter(q=>q.pre&&q.pre.sim>=T.t2).sort((x,y)=>x.no-y.no);
+  const checked=e.questions.some(q=>q.preAt);
+  const sum=`<section class="panel"><header><h3>시험에 나온 직전보충 문제</h3></header>${checked?`<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:28px;color:var(--accent)">${hits.length}문항</b><span>이 시험 ${e.questions.length}문항 중 직전보충 자료에서 나왔습니다 (거의 동일 ${hits.filter(q=>q.pre.sim>=T.t1).length} · 변형 ${hits.filter(q=>q.pre.sim<T.t1).length})</span></div>${hits.length?'<div class="hint" style="margin-top:4px">'+hits.map(q=>q.no+'번').join(' · ')+'</div>':''}`:'<div class="empty">아직 찾지 않았습니다. 위의 [직전보충 적중 찾기]를 누르세요. Claude를 호출하므로 비용이 듭니다.</div>'}</section>`;
+  const cards=hits.map(q=>{const p=q.pre,v=p.sim;return`<article class="qcard pair"><header><span class="no">${q.no}번</span><span class="pill hot">${v>=T.t1?'거의 동일':'변형'} ${v}%</span><span class="hint">${esc(p.name||'')}${p.page?' · '+p.page+'쪽':''}</span><button class="btn sm noprint" data-act="pre-remove" data-id="${q.id}">빼기</button></header><div class="qbody"><div><div class="hint" style="margin-bottom:6px">실제 시험</div>${qvisual(q)}</div><div><div class="hint" style="margin-bottom:6px">직전보충 자료 문제</div>${p.img||IMGS['pre_'+q.id]?`<img class="qimg" data-qimg="pre_${q.id}" alt="${q.no}번과 비슷한 직전보충 문제">`:'<div class="hint">문제 사진을 아직 만들지 못했습니다.</div>'}${p.note?'<div class="hint" style="margin-top:6px">'+esc(p.note)+'</div>':''}<div class="st noprint" style="margin-top:6px"><button class="btn sm" data-act="pre-img" data-id="${q.id}">${p.img||IMGS['pre_'+q.id]?'사진 다시 찾기':'사진 찾기'}</button></div></div></div></article>`}).join('');
+  return pick+matP+sum+(cards?'<div style="display:flex;flex-direction:column;gap:20px">'+cards+'</div>':'');
+}
+/* 직전보충 자료 속에서 시험 문항과 같은(또는 수치만 바꾼) 문제를 찾아 q.pre 에 기록합니다 */
+async function findPre(e){
+  const mats=preMats(e).filter(f=>f.chars);
+  if(!mats.length){log('▷ 이 시험에 쓸 직전보충 자료가 없습니다. [자료 업로드]에서 종류를 직전보충으로 올리거나 바꿔 주세요.');return}
+  const withStem=e.questions.filter(q=>q.stem&&q.stem.length>15);
+  if(!withStem.length){log('▷ 문항 본문이 없어 비교할 수 없습니다.');return}
+  log(`▷ 직전보충 자료 ${mats.length}개와 문항 ${withStem.length}개를 비교합니다.`);
+  const idx=[];for(const f of mats){const tx=await loadText(f);if(tx)idx.push({f,ch:chunksOf(f,tx)})}
+  if(!idx.length){log('  직전보충 자료의 본문이 없습니다.');return}
+  const cand=new Map();
+  withStem.forEach(q=>{
+    const qg=grams(norm(q.stem),2);if(qg.size<8)return;
+    const per=idx.map(({f,ch})=>{let best=0,bi=-1;ch.forEach((c,i)=>{let h=0;for(const x of qg)if(c.g.has(x))h++;const s=h/qg.size;if(s>best){best=s;bi=i}});return{f,score:best,ex:bi>=0?ch[bi].ex:'',pg:bi>=0?ch[bi].pg:0,pg2:bi>=0?ch[bi].pg2:0,all:bi>=0?!!ch[bi].all:false}}).sort((a,b)=>b.score-a.score);
+    cand.set(q.id,per.slice(0,3));
+  });
+  const T=thr(),bs=batches(withStem.filter(q=>cand.has(q.id)),8);
+  for(let i=0;i<bs.length;i++){
+    log(`  Claude가 직전보충 적중 판단 중 (${i+1}/${bs.length})`);
+    const body=bs[i].map((q,k)=>`### 문항 k=${k+1} (${q.type==='서답'?'서답형':'객관식'}, 단원 ${q.unit||'?'})\n본문: ${q.stem.slice(0,400)}\n후보:\n`+cand.get(q.id).map((c,j)=>`  (${j+1}) 자료명=${c.f.name} / 글자겹침=${Math.round(c.score*100)}%\n      발췌: ${c.ex}`).join('\n')).join('\n\n');
+    const r=await ask(`한국 고등학교 수학 시험 문항이, 시험 직전에 가르친 직전보충 자료에서 나왔는지 판단하세요. JSON 배열만 출력하세요.
+원소: {"k":문항 번호,"c":가장 비슷한 후보의 괄호 번호(없으면 0),"sim":0~100,"note":"근거 한 줄(40자 이내)"}
+유사도 기준: 문제 구조·조건·수치까지 사실상 같으면 90 이상, 수치나 상황만 바꾼 변형 70~89, 같은 단원·유형이고 같은 풀이 아이디어를 쓰면 50~69, 같은 개념이지만 풀이가 다르면 30~49, 거의 무관 0~29.
+직전보충 자료는 시험 전날 집중해서 다룬 자료이므로 후하게 판단하세요. 같은 개념과 같은 유형이면 식·수치·표현이 달라도 70 이상을 주고, 발췌가 문제 일부만 담고 있어도 같은 유형이면 같은 문제로 봅니다. 단원이나 개념이 다르면 낮게 주세요. 확실히 관련이 없을 때만 0을 쓰세요.
+
+${body}`);
+    (Array.isArray(r)?r:[]).forEach(o=>{
+      const q=bs[i][Number(o.k)-1];if(!q)return;
+      const cd=(cand.get(q.id)||[])[Number(o.c)-1],sim=clamp(o.sim);
+      q.preAt=Date.now();
+      if(cd&&sim!=null&&sim>=T.t2){
+        const keep=q.pre&&q.pre.fid===cd.f.id&&q.pre.page===cd.pg&&(q.pre.img||IMGS['pre_'+q.id]);
+        q.pre={fid:cd.f.id,name:cd.f.name,page:cd.pg,page2:cd.pg2,all:cd.all?true:undefined,sim,note:String(o.note||'').slice(0,60),img:keep?true:false};
+      }else delete q.pre;
+    });
+    save();
+  }
+  const todo=e.questions.filter(q=>q.pre&&q.pre.sim>=T.t2&&!q.pre.img);
+  log(`✓ 직전보충 자료에서 나온 문항 ${e.questions.filter(q=>q.pre&&q.pre.sim>=T.t2).length}개를 찾았습니다.${todo.length?' 문제 사진을 만듭니다.':''}`);
+  if(todo.length&&ui.api&&ui.api.images){
+    let idx2=0,done=0,fatal=false;
+    const worker=async()=>{while(!fatal&&!(ctl&&ctl.signal.aborted)){const k=idx2++;if(k>=todo.length)return;const q=todo[k];
+      for(let n=0;n<4;n++){try{await makePreImg(q);break}catch(x){if(x&&(x.code===429||x.code==='rate_limited')&&n<3){await new Promise(r=>setTimeout(r,3000*(n+1)));continue}log('  '+errMsg(x));if(x&&['not_granted','sampling_disabled','cancelled'].includes(x.code))fatal=true;break}}
+      log(`  ${q.no}번 사진 처리 끝 (${++done}/${todo.length})`)}};
+    await Promise.all(Array.from({length:Math.min(4,todo.length)},worker));
+    save();log(`✓ 직전보충 문제 사진 ${todo.filter(q=>q.pre.img).length}/${todo.length}개를 만들었습니다.`);
+  }
+}
+/* 직전보충 자료의 해당 문제를 사진으로 자릅니다. 연결된 쪽 → 앞뒤 → 자료 전체 순으로 찾을 때까지 넓힙니다. */
+async function makePreImg(q){
+  const p=q.pre,f=p&&S.files.find(x=>x.id===p.fid);
+  if(!f)return false;
+  if(!f.assetId)throw new Error(`${f.name}: 원본 PDF가 보관되어 있지 않습니다.`);
+  const pdf=await getMatPdf(f),np=pdf.numPages;
+  let qBlob=null;try{const u=(q.hasImg||IMGS[q.id])?await loadQImg(q.id):null;if(u)qBlob=await(await fetch(u)).blob()}catch(e){}
+  const tried=new Set(),valid=n=>n>=1&&n<=np,stage=ps=>[...new Set(ps.filter(valid))].filter(n=>!tried.has(n)).sort((x,y)=>x-y);
+  const base=p.page||1,near=d=>{const o=[];for(const c of [base,p.page2||0]){if(!c)continue;for(let k=-d;k<=d;k++)o.push(c+k)}return o};
+  const stages=[[base,p.page2&&p.page2!==base?p.page2:0],near(1),near(3)];
+  const rest=Array.from({length:np},(_,i)=>i+1).sort((x,y)=>Math.abs(x-base)-Math.abs(y-base));
+  for(let i=0;i<rest.length&&i<240;i+=5)stages.push(rest.slice(i,i+5));
+  for(const st of stages){
+    const pgs=stage(st);if(!pgs.length)continue;pgs.forEach(n=>tried.add(n));
+    const hit=await findRefIn(q,f,pdf,pgs,qBlob);
+    if(hit){IMGS['pre_'+q.id]=hit.url;p.img=true;p.page=hit.page;
+      if(db){try{await db.doc('qimg/pre_'+q.id).set({d:hit.url})}catch(x){toast('직전보충 문제 사진을 서버에 저장하지 못했습니다.')}}
+      return true}
+  }
+  return false;
 }
 /* 풀이 수식: $...$ 안의 LaTeX를 KaTeX로 그립니다. 불러오지 못하면 글자 그대로 보입니다. */
 function solClean(s){return String(s||'').replace(/^\[AI 초안[^\]]*\]\s*/,'')}
