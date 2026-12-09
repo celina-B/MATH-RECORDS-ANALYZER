@@ -109,25 +109,43 @@
   const blobToB64 = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(b); });
   const who = () => sb.auth.getSession().then(s => s.data.session?.user?.email || '');
 
+  // 덮어쓰기 방지: 이 화면이 마지막으로 본 문서의 서버 저장 시각을 기억해 두고,
+  // 저장하려는데 서버의 저장 시각이 그것과 다르면(= 다른 화면이 그 사이에 저장함) 저장하지 않고 'conflict' 오류를 냅니다.
+  const seen = {};
+  const sameTime = (a, b) => Date.parse(a) === Date.parse(b);
   const db = {
     doc(path) {
       return {
         async get() {
-          const { data } = await sb.from('docs').select('data').eq('path', path).maybeSingle();
+          const { data } = await sb.from('docs').select('data,updated_at').eq('path', path).maybeSingle();
+          if (data) seen[path] = data.updated_at;
           return { exists: !!data, data: () => data && data.data };
         },
         async set(obj) {
-          const { error } = await sb.from('docs').upsert({ path, data: obj, updated_at: new Date().toISOString(), updated_by: await who() });
+          if (seen[path]) {
+            const { data: cur } = await sb.from('docs').select('updated_at').eq('path', path).maybeSingle();
+            if (cur && !sameTime(cur.updated_at, seen[path])) throw Object.assign(new Error('다른 화면에서 이미 저장한 내용이 있습니다.'), { code: 'conflict', path });
+          }
+          const stamp = new Date().toISOString();
+          const { error } = await sb.from('docs').upsert({ path, data: obj, updated_at: stamp, updated_by: await who() });
           if (error) throw error;
+          seen[path] = stamp;
         },
-        async delete() { const { error } = await sb.from('docs').delete().eq('path', path); if (error) throw error; }
+        async delete() {
+          if (seen[path]) {
+            const { data: cur } = await sb.from('docs').select('updated_at').eq('path', path).maybeSingle();
+            if (cur && !sameTime(cur.updated_at, seen[path])) throw Object.assign(new Error('다른 화면에서 이미 저장한 내용이 있습니다.'), { code: 'conflict', path });
+          }
+          const { error } = await sb.from('docs').delete().eq('path', path); if (error) throw error; delete seen[path];
+        }
       };
     },
     collection(name) {
       return {
         async get() {
-          const { data, error } = await sb.from('docs').select('path,data').like('path', name + '/%');
+          const { data, error } = await sb.from('docs').select('path,data,updated_at').like('path', name + '/%');
           if (error) throw error;
+          (data || []).forEach(r => { seen[r.path] = r.updated_at; });
           return { docs: (data || []).map(r => ({ id: r.path.slice(name.length + 1), data: () => r.data })) };
         }
       };
