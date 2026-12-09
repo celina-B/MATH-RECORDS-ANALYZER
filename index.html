@@ -1173,15 +1173,16 @@ function hydrateImgs(){
   });
 }
 /* ---------- 탭: 직전보충 자료 (시험 전날 한 것이 시험에 나왔는지) ---------- */
+const PRE_MIN=50; /* '시험에 나왔다'고 보여 주는 최소 유사도(같은 풀이 아이디어 이상). 약한 유사는 보이지 않습니다. */
 function preMats(e){return S.files.filter(f=>f.kind==='직전보충'&&(f.schoolId?f.schoolId===e.schoolId:(!levelOfSchool(e.schoolId)||fLevel(f)===levelOfSchool(e.schoolId)))&&(!f.grade||!e.grade||f.grade===e.grade))}
 function viewPre(){
   if(!S.exams.find(e=>e.id===ui.pre))ui.pre=(S.exams.find(e=>e.id===ui.rep)||S.exams[0]||{}).id||null;
   const e=S.exams.find(x=>x.id===ui.pre);
-  const pick=`<section class="panel"><header><h3>직전보충 자료</h3><div class="st"><button class="btn sm pri" data-act="pre-find" ${e?'':'disabled'}>직전보충 적중 찾기</button></div></header><select id="pre-pick" data-act-change="pick-pre" aria-label="시험 선택">${S.exams.map(x=>`<option value="${x.id}"${x.id===ui.pre?' selected':''}>${esc(examLabel(x))}</option>`).join('')||'<option>시험 없음</option>'}</select><p class="hint">시험 전날 따로 나눠 준 직전보충 자료와 시험 문항을 비교해, 그 자료에서 나온 문제를 모아 보여 줍니다. [자료 업로드]에서 종류를 <b>직전보충</b>으로 올리거나 바꾸면 이 시험에 쓰입니다.</p></section>`;
+  const pick=`<section class="panel"><header><h3>직전보충 자료</h3><div class="st"><button class="btn sm pri" data-act="pre-find" ${e?'':'disabled'}>직전보충 적중 찾기</button></div></header><select id="pre-pick" data-act-change="pick-pre" aria-label="시험 선택">${S.exams.map(x=>`<option value="${x.id}"${x.id===ui.pre?' selected':''}>${esc(examLabel(x))}</option>`).join('')||'<option>시험 없음</option>'}</select><p class="hint">시험 전날 따로 나눠 준 직전보충 자료와 시험 문항을 비교해, 그 자료에서 나온 문제(유사도 50% 이상)를 모아 보여 줍니다. [자료 업로드]에서 종류를 <b>직전보충</b>으로 올리거나 바꾸면 이 시험에 쓰입니다.</p></section>`;
   if(!e)return pick+'<div class="empty">시험을 먼저 추가하세요.</div>';
   const mats=preMats(e),T=thr();
   const matP=`<section class="panel"><header><h3>이 시험에 쓰이는 직전보충 자료 (${mats.length})</h3></header>${mats.length?mats.map(f=>`<div class="vlg"><b>${esc(f.name)}</b><span class="hint">${esc(f.grade||'')} ${esc(f.subject||'')} · ${f.chars?fmt(f.chars,0)+'자 읽음':'읽지 못함'}</span></div>`).join(''):'<div class="empty">이 학교·학년의 직전보충 자료가 없습니다. [자료 업로드]에서 자료의 종류를 <b>직전보충</b>으로 바꿔 주세요.</div>'}</section>`;
-  const hits=e.questions.filter(q=>q.pre&&q.pre.sim>=T.t2).sort((x,y)=>x.no-y.no);
+  const hits=e.questions.filter(q=>q.pre&&q.pre.sim>=PRE_MIN).sort((x,y)=>x.no-y.no);
   const checked=e.questions.some(q=>q.preAt);
   const sum=`<section class="panel"><header><h3>시험에 나온 직전보충 문제</h3></header>${checked?`<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><b style="font-size:28px;color:var(--accent)">${hits.length}문항</b><span>이 시험 ${e.questions.length}문항 중 직전보충 자료에서 나왔습니다 (거의 동일 ${hits.filter(q=>q.pre.sim>=T.t1).length} · 변형 ${hits.filter(q=>q.pre.sim<T.t1).length})</span></div>${hits.length?'<div class="hint" style="margin-top:4px">'+hits.map(q=>q.no+'번').join(' · ')+'</div>':''}`:'<div class="empty">아직 찾지 않았습니다. 위의 [직전보충 적중 찾기]를 누르세요. Claude를 호출하므로 비용이 듭니다.</div>'}</section>`;
   const cards=hits.map(q=>{const p=q.pre,v=p.sim;return`<article class="qcard pair"><header><span class="no">${q.no}번</span><span class="pill hot">${v>=T.t1?'거의 동일':'변형'} ${v}%</span><span class="hint">${esc(p.name||'')}${p.page?' · '+p.page+'쪽':''}</span><button class="btn sm noprint" data-act="pre-remove" data-id="${q.id}">빼기</button></header><div class="qbody"><div><div class="hint" style="margin-bottom:6px">실제 시험</div>${qvisual(q)}</div><div><div class="hint" style="margin-bottom:6px">직전보충 자료 문제</div>${p.img||IMGS['pre_'+q.id]?`<img class="qimg" data-qimg="pre_${q.id}" alt="${q.no}번과 비슷한 직전보충 문제">`:'<div class="hint">문제 사진을 아직 만들지 못했습니다.</div>'}${p.note?'<div class="hint" style="margin-top:6px">'+esc(p.note)+'</div>':''}<div class="st noprint" style="margin-top:6px"><button class="btn sm" data-act="pre-img" data-id="${q.id}">${p.img||IMGS['pre_'+q.id]?'사진 다시 찾기':'사진 찾기'}</button></div></div></div></article>`}).join('');
@@ -1216,15 +1217,15 @@ ${body}`);
       const q=bs[i][Number(o.k)-1];if(!q)return;
       const cd=(cand.get(q.id)||[])[Number(o.c)-1],sim=clamp(o.sim);
       q.preAt=Date.now();
-      if(cd&&sim!=null&&sim>=T.t2){
+      if(cd&&sim!=null&&sim>=PRE_MIN){
         const keep=q.pre&&q.pre.fid===cd.f.id&&q.pre.page===cd.pg&&(q.pre.img||IMGS['pre_'+q.id]);
         q.pre={fid:cd.f.id,name:cd.f.name,page:cd.pg,page2:cd.pg2,all:cd.all?true:undefined,sim,note:String(o.note||'').slice(0,60),img:keep?true:false};
       }else delete q.pre;
     });
     save();
   }
-  const todo=e.questions.filter(q=>q.pre&&q.pre.sim>=T.t2&&!q.pre.img);
-  log(`✓ 직전보충 자료에서 나온 문항 ${e.questions.filter(q=>q.pre&&q.pre.sim>=T.t2).length}개를 찾았습니다.${todo.length?' 문제 사진을 만듭니다.':''}`);
+  const todo=e.questions.filter(q=>q.pre&&q.pre.sim>=PRE_MIN&&!q.pre.img);
+  log(`✓ 직전보충 자료에서 나온 문항 ${e.questions.filter(q=>q.pre&&q.pre.sim>=PRE_MIN).length}개를 찾았습니다.${todo.length?' 문제 사진을 만듭니다.':''}`);
   if(todo.length&&ui.api&&ui.api.images){
     let idx2=0,done=0,fatal=false;
     const worker=async()=>{while(!fatal&&!(ctl&&ctl.signal.aborted)){const k=idx2++;if(k>=todo.length)return;const q=todo[k];
