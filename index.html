@@ -399,7 +399,7 @@ function viewExam(){
   const srcF=S.files.find(f=>f.id===e.fileId);
   const auto=`<section class="panel"><header><h3>자동 입력</h3></header>
   <p class="hint">${srcF?`시험지 파일: ${esc(srcF.name)}${srcF.assetId?` · <a href="/_blob/${esc(srcF.assetId)}" target="_blank" rel="noopener">원본 열기</a>`:''}`:'이 시험은 파일 없이 만들었습니다. [자료 업로드]에서 시험지를 올리면 문항이 자동으로 채워집니다.'} 자동으로 채운 값은 초안이므로 확인 후 고쳐 주세요.</p>
-  <div class="st"><button class="btn sm pri" data-act="match-exam">올린 자료 기준으로 출처·유사도 다시 분석</button><button class="btn sm" data-act="draft-sol">주요문항 분석 초안 만들기</button><button class="btn sm" data-act="crop-refs">자료 문제 이미지 만들기</button>${srcF?'<button class="btn sm pri" data-act="rescore-exam">배점 다시 읽기</button><button class="btn sm" data-act="crop-exam">문항 이미지 자동 자르기</button>':''}${srcF&&srcF.chars?'<button class="btn sm danger" data-act="reanalyze-exam">시험지 파일에서 문항 다시 읽기</button>':''}</div>
+  <div class="st"><button class="btn sm pri" data-act="match-exam">올린 자료 기준으로 출처·유사도 다시 분석</button><button class="btn sm" data-act="draft-sol">주요문항 분석 초안 만들기</button><button class="btn sm" data-act="crop-refs">자료 문제 이미지 만들기</button>${srcF?'<button class="btn sm pri" data-act="rescore-exam">배점 다시 읽기</button><button class="btn sm" data-act="crop-exam">문항 이미지 자동 자르기</button>':''}${srcF&&(srcF.chars||srcF.assetId)?'<button class="btn sm danger" data-act="reanalyze-exam">시험지 파일에서 문항 다시 읽기</button>':''}</div>
   ${ui.log.length||busy?jobPanel():''}</section>`;
   return datalists()+bar+head+auto+qt;
 }
@@ -554,6 +554,7 @@ document.addEventListener('click',ev=>{
   else if(act==='pre-find'){const xid=ui.pre;job(async()=>{const e=S.exams.find(x=>x.id===xid);if(e)await findPre(e)},xid)}
   else if(act==='pre-remove'){const q=solQ(id);if(q&&q.pre){delete q.pre;q.preAt=q.preAt||Date.now();save();render()}}
   else if(act==='pre-img'){const q=solQ(id);if(q&&q.pre){b.disabled=true;b.textContent='찾는 중…';ctl=new AbortController();initApis().then(()=>makePreImg(q)).then(ok=>{save();render();if(!ok)toast('직전보충 자료에서 같은 문제를 찾지 못했습니다.')}).catch(x=>{toast(errMsg(x));render()})}}
+  else if(act==='reread'){const xid=ui.exam;job(async()=>{await rereadFile(id)},xid)}
   else if(act==='sol-edit'){ui.editSol=id;render()}
   else if(act==='sol-cancel'){ui.editSol=null;render()}
   else if(act==='sol-save'){const q=solQ(id);if(q){grabSol(q);q.solution=(q.solution||'').trim();q.analysis=(q.analysis||'').trim();ui.editSol=null;save();render()}}
@@ -706,7 +707,7 @@ function viewUpload(){
   <p class="hint">${esc(KIND_HELP[u.kind])}</p>`;
   const pend=pendTable();
   const files=[...S.files].filter(f=>fBucket(f)===ui.school).reverse();
-  const rows=files.map(f=>`<tr><td style="min-width:220px">${inp(`files/${f.id}/name`,{aria:'파일 이름'})}${f.kind==='전년도 기출'&&f.year?`<div class="hint">${esc(f.year)}년 기출</div>`:''}</td><td>${sel(`files/${f.id}/kind`,FILE_KINDS,{aria:'자료 종류'})}</td><td>${sel(`files/${f.id}/schoolId`,[['','공통'],...S.schools.map(x=>[x.id,x.name||'(이름 없음)'])],{aria:'학교'})}</td><td><div class="st" style="flex-wrap:nowrap">${sel(`files/${f.id}/grade`,gradeOpts(f.grade,!!f.schoolId),{aria:'학년'})}${sel(`files/${f.id}/subject`,subjOpts(f.subject,true),{aria:'과목'})}</div></td><td><div class="st">${f.examId&&S.exams.find(e=>e.id===f.examId)?`<button class="btn sm" data-act="open-exam" data-id="${f.examId}">시험 열기</button>`:''}${f.assetId?`<a class="btn sm" href="/_blob/${esc(f.assetId)}" target="_blank" rel="noopener">원본</a>`:'<span class="pill warn" title="원본 PDF가 보관되어 있지 않아 자료 문제 이미지를 만들 수 없습니다">원본 없음</span>'}<button class="btn sm danger" data-act="del-file" data-id="${f.id}">삭제</button></div></td></tr>`).join('');
+  const rows=files.map(f=>`<tr><td style="min-width:220px">${inp(`files/${f.id}/name`,{aria:'파일 이름'})}${f.kind==='전년도 기출'&&f.year?`<div class="hint">${esc(f.year)}년 기출</div>`:''}</td><td>${sel(`files/${f.id}/kind`,FILE_KINDS,{aria:'자료 종류'})}</td><td>${sel(`files/${f.id}/schoolId`,[['','공통'],...S.schools.map(x=>[x.id,x.name||'(이름 없음)'])],{aria:'학교'})}</td><td><div class="st" style="flex-wrap:nowrap">${sel(`files/${f.id}/grade`,gradeOpts(f.grade,!!f.schoolId),{aria:'학년'})}${sel(`files/${f.id}/subject`,subjOpts(f.subject,true),{aria:'과목'})}</div></td><td><div class="st">${f.examId&&S.exams.find(e=>e.id===f.examId)?`<button class="btn sm" data-act="open-exam" data-id="${f.examId}">시험 열기</button>`:''}${f.assetId?`<a class="btn sm" href="/_blob/${esc(f.assetId)}" target="_blank" rel="noopener">원본</a>`:'<span class="pill warn" title="원본 PDF가 보관되어 있지 않아 자료 문제 이미지를 만들 수 없습니다">원본 없음</span>'}${f.assetId&&f.kind!=='시험지'?`<button class="btn sm" data-act="reread" data-id="${f.id}" title="원본 PDF를 사진으로 보고 수식까지 다시 읽습니다(Claude 호출 비용이 듭니다)">수식 다시 읽기</button>`:''}<button class="btn sm danger" data-act="del-file" data-id="${f.id}">삭제</button></div></td></tr>`).join('');
   const target=common?'공통 자료 · '+lvlName:esc(s.name||'(이름 없음)');
   const infoP=s?`<section class="panel"><header><h3>${esc(s.name||'학교 정보')}</h3><button class="btn sm danger" data-act="del-school" data-id="${s.id}">학교 삭제</button></header>
     <div class="grid w2">${field('학교명',inp(`${base}/name`,{ph:'예: 청라중학교'}))}${field('구분',sel(`${base}/level`,['중','고']))}</div>
@@ -949,28 +950,53 @@ ${known.length?'이 학교 시험에서 쓴 적 있는 단원명: '+known.join('
 텍스트에 [수식: …]으로 표시된 부분은 한글 수식 편집기 표기입니다(over는 분수, sqrt는 제곱근, inf는 무한대, -> 는 화살표). stem에는 LaTeX로 바꿔 쓰세요.
 난이도 기준: 하=교과서 기본 개념·계산, 중=교과서 예제·응용, 상=여러 개념을 결합한 고난도, 최상=변별용 최고 난도.
 서답형이 '서술형 1, 2…'처럼 따로 번호가 매겨져 있으면 객관식 마지막 번호 다음 번호로 이어서 매기세요. 일부만 보이거나 잘린 문항은 제외하세요.`;
-  const jobs=src.text?[{text:src.text.slice(0,60000)}]:batches(src.images,ui.api.maxImg).map(b=>({images:b}));
+  /* 한 번에 2쪽씩만 보냅니다. 한꺼번에 많이 보내면 답이 길어져 중간에 잘리고, 그러면 문항이 통째로 빠집니다. */
+  const PER=2;
+  const textJobs=tx=>{const mk=[...tx.matchAll(/\[(\d+)쪽\]/g)];if(mk.length>1){const parts=[];mk.forEach((m,i)=>parts.push(tx.slice(m.index,i+1<mk.length?mk[i+1].index:tx.length)));return batches(parts,PER).map(g=>({text:g.join('\n').slice(0,40000)}))}const o=[];for(let i=0;i<tx.length;i+=7000)o.push({text:tx.slice(i,i+7500)});return o};
+  const jobs=src.text?textJobs(src.text):batches(src.images.map((im,i)=>({im,p:i+1})),PER).map(g=>({images:g.map(x=>x.im),pages:g.map(x=>x.p)}));
   const all=[];
+  const readOne=async(job,label)=>{
+    const pg=job.pages?'(시험지 '+job.pages[0]+(job.pages.length>1?'~'+job.pages[job.pages.length-1]:'')+'쪽) ':'';
+    const r=await ask(head+(job.text?'\n\n[시험지 텍스트]\n'+job.text:'\n\n첨부 이미지는 시험지 페이지입니다. '+pg+'표지·안내문·정답 쪽처럼 문항이 없는 쪽은 건너뛰고, 문항이 있는 쪽의 문항은 하나도 빼지 말고 모두 읽으세요.'),job.images);
+    const arr=Array.isArray(r)?r:r.questions||[];
+    log(`  ${label}: 문항 ${arr.length}개`);
+    return arr;
+  };
   for(let i=0;i<jobs.length;i++){
     log(`  문항 읽는 중 (${i+1}/${jobs.length})`);
-    const r=await ask(head+(jobs[i].text?'\n\n[시험지 텍스트]\n'+jobs[i].text:'\n\n첨부 이미지는 시험지 페이지입니다.'),jobs[i].images);
-    (Array.isArray(r)?r:r.questions||[]).forEach(o=>{
+    let arr;
+    try{arr=await readOne(jobs[i],'묶음 '+(i+1))}
+    catch(x){
+      if(x&&['not_granted','sampling_disabled','cancelled'].includes(x.code))throw x;
+      log('  ⚠ 한 번에 읽지 못해 쪽마다 따로 다시 읽습니다: '+errMsg(x));
+      arr=[];
+      const singles=jobs[i].images?jobs[i].images.map((im,k)=>({images:[im],pages:[jobs[i].pages[k]]})):[jobs[i]];
+      for(const s of singles){try{arr.push(...await readOne(s,'  쪽 '+(s.pages?s.pages[0]:'')))}catch(y){log('  ✗ '+(s.pages?s.pages[0]+'쪽: ':'')+errMsg(y))}}
+    }
+    arr.forEach(o=>{
       const type=/서|논|단답/.test(o.type||'')?'서답':'객관';
       if(all.some(q=>q.no===Number(o.no)&&q.type===type))return;
       all.push({id:uid(),no:Number(o.no)||all.length+1,type,unit:String(o.unit||''),topic:String(o.topic||''),stem:String(o.stem||'').slice(0,600),score:o.score==null||o.score===''||isNaN(Number(o.score))?null:Number(o.score),
         diff:LEVELS.includes(o.diff)?o.diff:'중',source:'교과서',ref:'',simSchool:null,simAcademy:null,correctRate:null,discrim:false,key:o.diff==='최상',solution:'',auto:true});
     });
   }
+  /* 빠진 번호 점검: 객관식은 1번부터 끊기지 않고 이어져야 합니다 */
+  {const mc=all.filter(q=>q.type==='객관').map(q=>q.no).sort((a,b)=>a-b),mx=mc.length?mc[mc.length-1]:0,gap=[];for(let n=1;n<=mx;n++)if(!mc.includes(n))gap.push(n);
+   log(`  읽은 문항: 객관식 ${mc.length}개, 서답형 ${all.length-mc.length}개 (시험지 ${src.images&&src.images.length?src.images.length+'쪽':'전체'})`);
+   if(gap.length)log(`  ⚠ 빠진 번호가 있습니다: ${gap.join(', ')}번. [문항 다시 읽기]를 한 번 더 눌러 보거나 시험 입력에서 직접 추가해 주세요.`)}
   const miss=all.filter(q=>q.score==null).map(q=>q.no+'번');
   if(miss.length)log(`  ⚠ 인쇄된 배점을 읽지 못한 문항: ${miss.join(', ')} (시험 입력에서 직접 입력해 주세요)`);
   else log(`  배점 합계 ${fmt(all.reduce((t,q)=>t+q.score,0),1)}점 (시험지에 인쇄된 값)`);
   return all.sort((a,b)=>a.no-b.no);
 }
 const norm=s=>String(s).toLowerCase().replace(/[\s.,;:'"“”‘’·•\-–—_()\[\]{}<>~`!?]/g,'');
+/* 숫자·문자만 바뀐 변형을 잡기 위한 가림 처리: 숫자는 0으로, 짧은 영문 문자(변수·함수 이름)는 v로 바꿔 구조만 비교합니다 */
+const maskD=s=>String(s).replace(/\d+/g,'0');
+const maskV=s=>maskD(s).replace(/(?<![\\a-zA-Z])[a-zA-Z]{1,3}(?![a-zA-Z])/g,'v');
 const grams=(s,n=3)=>{const g=new Set();for(let i=0;i+n<=s.length;i++)g.add(s.slice(i,i+n));return g};
 function chunksOf(f,t){
   if(CH[f.id])return CH[f.id];const o=[],mk=[...t.matchAll(/\[(\d+)쪽\]|\[페이지 (\d+)[^\]]*\]/g)].map(m=>[m.index,+(m[1]||m[2])]),pgAt=p=>{let r=0;for(const [i,n] of mk){if(i<=p)r=n;else break}return r};
-  for(let i=0;i<t.length;i+=250){const raw=t.slice(i,i+500);if(raw.trim().length>20)o.push({g:grams(norm(raw),2),ex:raw.replace(/\s+/g,' ').slice(0,400),pg:mk.length?pgAt(i):1,pg2:mk.length?pgAt(Math.min(t.length-1,i+499)):1,all:!mk.length})}
+  for(let i=0;i<t.length;i+=250){const raw=t.slice(i,i+500);if(raw.trim().length>20){const rn=norm(raw);o.push({g:grams(rn,2),gm:grams(maskD(rn),2),gv:grams(maskV(rn),2),ex:raw.replace(/\s+/g,' ').slice(0,500),pg:mk.length?pgAt(i):1,pg2:mk.length?pgAt(Math.min(t.length-1,i+499)):1,all:!mk.length})}}
   return CH[f.id]=o;
 }
 const isEasy=q=>q.diff==='하'||q.diff==='중'||(q.score!=null&&Number(q.score)<=4.5);
@@ -995,19 +1021,22 @@ async function matchExam(e){
   if(!idx.length)return;
   const kinds=new Set(idx.map(x=>x.f.kind)),cand=new Map();
   withStem.forEach(q=>{
-    const qg=grams(norm(q.stem),2);if(qg.size<8)return;
-    const per=idx.map(({f,ch})=>{let best=0,bi=-1;ch.forEach((c,i)=>{let h=0;for(const x of qg)if(c.g.has(x))h++;const s=h/qg.size;if(s>best){best=s;bi=i}});return{f,score:best,ex:bi>=0?ch[bi].ex:'',pg:bi>=0?ch[bi].pg:0,pg2:bi>=0?ch[bi].pg2:0}}).sort((a,b)=>b.score-a.score);
-    const pick=per.slice(0,isEasy(q)?8:4);kinds.forEach(k=>{const b=per.find(p=>p.f.kind===k);if(b&&!pick.includes(b))pick.push(b)});
+    const qn=norm(q.stem),qg=grams(qn,2),qgm=grams(maskD(qn),2),qgv=grams(maskV(qn),2);if(qg.size<8)return;
+    const ov=(a,b)=>{let h=0;for(const x of a)if(b.has(x))h++;return a.size?h/a.size:0};
+    const per=idx.map(({f,ch})=>{let best=0,bi=-1;ch.forEach((c,i)=>{const s=Math.max(ov(qg,c.g),0.97*ov(qgm,c.gm),0.9*ov(qgv,c.gv));if(s>best){best=s;bi=i}});return{f,score:best,ex:bi>=0?ch[bi].ex:'',pg:bi>=0?ch[bi].pg:0,pg2:bi>=0?ch[bi].pg2:0,all:bi>=0?!!ch[bi].all:false}}).sort((a,b)=>b.score-a.score);
+    /* 문항마다 글자·구조가 가장 비슷한 자료를 최대 16개까지 모두 Claude에게 보여 줍니다 */
+    const pick=per.slice(0,16);kinds.forEach(k=>{const b=per.find(p=>p.f.kind===k);if(b&&!pick.includes(b))pick.push(b)});
     per.filter(p=>isAcaKind(p.f.kind)).slice(0,5).forEach(p=>{if(!pick.includes(p))pick.push(p)});
     cand.set(q.id,pick);
   });
-  const targets=withStem.filter(q=>cand.has(q.id)),bs=batches(targets,8);
+  const targets=withStem.filter(q=>cand.has(q.id)),bs=batches(targets,6);
   for(let i=0;i<bs.length;i++){
     log(`  Claude가 유사도 판단 중 (${i+1}/${bs.length})`);
-    const body=bs[i].map((q,k)=>`### 문항 k=${k+1}  (${q.type==='' ? '' : q.type==="서답" ? "서답형" : "객관식"}, 난이도 ${q.diff}, 배점 ${q.score??"?"}점, 단원 ${q.unit||"?"}, 유형 ${q.topic||"?"})${isEasy(q)?"  ※ 기본 문항: 신유형으로 판단하지 마세요":""}\n본문: ${q.stem.slice(0,400)}\n후보:\n`+cand.get(q.id).map((c,j)=>`  (${j+1}) 종류=${c.f.kind} / 자료명=${c.f.name} / 글자겹침=${Math.round(c.score*100)}%\n      발췌: ${c.ex}`).join('\n')).join('\n\n');
+    const body=bs[i].map((q,k)=>`### 문항 k=${k+1}  (${q.type==='' ? '' : q.type==="서답" ? "서답형" : "객관식"}, 난이도 ${q.diff}, 배점 ${q.score??"?"}점, 단원 ${q.unit||"?"}, 유형 ${q.topic||"?"})${isEasy(q)?"  ※ 기본 문항: 신유형으로 판단하지 마세요":""}\n본문: ${q.stem.slice(0,400)}\n후보:\n`+cand.get(q.id).map((c,j)=>`  (${j+1}) 종류=${c.f.kind} / 자료명=${c.f.name}${c.pg?' / '+c.pg+'쪽':''} / 글자겹침=${Math.round(c.score*100)}%\n      발췌: ${c.ex}`).join('\n')).join('\n\n');
     const r=await ask(`한국 중·고등 수학 시험 문항과 업로드된 자료의 후보 발췌를 비교해, 각 문항의 출처와 자료 유사도를 판단하세요. JSON 배열만 출력하세요.
-원소: {"k":문항 번호,"source":"교과서"|"학교프린트"|"전년도 기출"|"부교재"|"모의고사 기출"|"학원자료"|"신유형·창작","ref":"가장 유사한 자료명(30 이상일 때만, 없으면 빈 문자열)","c":ref와 같은 후보의 괄호 번호 (1)(2)… 중 숫자(없으면 0),"simBest":0~100,"simSchool":0~100 또는 null,"simAcademy":0~100 또는 null,"ca":학원 자료 후보 중 가장 유사한 후보의 괄호 번호(학원 자료 후보가 없으면 0),"note":"근거 한 줄(40자 이내)"}
+원소: {"k":문항 번호,"source":"교과서"|"학교프린트"|"전년도 기출"|"부교재"|"모의고사 기출"|"학원자료"|"신유형·창작","ref":"가장 유사한 자료명(30 이상일 때만, 없으면 빈 문자열)","c":ref와 같은 후보의 괄호 번호 (1)(2)… 중 숫자(없으면 0),"simBest":0~100,"simSchool":0~100 또는 null,"simAcademy":0~100 또는 null,"ca":학원 자료 후보 중 가장 유사한 후보의 괄호 번호(학원 자료 후보가 없으면 0),"note":"같은 점과 달라진 점 한 줄(50자 이내)"}
 유사도 기준: 문제 구조·조건·수치까지 사실상 같으면 90 이상, 수치나 상황만 바꾼 변형 70~89, 같은 단원·유형이고 같은 풀이 아이디어를 쓰는 문제 50~69, 같은 개념을 다루지만 풀이가 다르면 30~49, 거의 무관 0~29.
+변형 판단 방법(아주 면밀히 하세요): 시험 문항과 각 후보 발췌를 하나씩 직접 대조하세요. 시험 문항이 발췌 속 어떤 문제의 (1) 숫자·계수·상수만 바뀐 것, (2) 문자(변수·함수 이름)나 상황만 바뀐 것, (3) 조건 하나를 더하거나 바꾼 것, (4) 구하는 값이나 묻는 방식만 바뀐 것, (5) 선지·보기의 구성만 바뀐 것이면 모두 같은 문제의 변형입니다. 이런 문항은 풀이 구조가 같으므로 숫자와 조건이 달라도 70~89, 사실상 같으면 90 이상을 주세요. 후보 발췌에는 여러 문제가 섞여 있거나 앞뒤가 잘려 있을 수 있으니, 발췌 안에서 가장 비슷한 문제 하나를 찾아 그 기준으로 판단하세요. 글자겹침 점수가 낮아도 수식 구조(함수 형태, 조건의 종류, 구하는 대상)가 같으면 높게 주세요. 반대로 같은 단원이라는 이유만으로 높은 점수를 주지는 마세요. note에는 같은 점과 달라진 점(예: 계수 2→3, 조건 추가)을 한 줄로 쓰세요.
 이 지역 학교 시험은 교과서·학교 프린트·부교재의 문항이나 예제를 그대로 가져오거나 수치와 조건을 바꿔 출제하는 경우가 매우 많습니다. 후보 발췌와 같은 단원·같은 유형이고 풀이 흐름이 같으면 수치·도형·표현이 달라도 변형(70 이상)으로 후하게 판단하세요. 글자겹침 점수는 낮아도 같은 유형이면 높게 줄 수 있습니다. 확실히 관련이 없을 때만 낮게 주세요.
 배점이 낮거나 난이도가 하·중인 기본 문항(※ 표시)은 신유형일 가능성이 거의 없습니다. 이런 문항은 후보 발췌 중에서 같은 개념과 같은 유형의 문제를 반드시 찾아 가장 가까운 후보를 ref로 쓰고, 신유형으로 답하지 마세요. 단순한 식 계산이나 개념 확인 문항은 식·수치·계수가 달라도 문제 유형이 같으면 같은 문제로 봅니다. 예를 들어 음의 무한대로 가는 극한에서 절댓값이 포함된 함수의 극한값을 구하는 문제는 식이 달라도 같은 유형이므로 70 이상으로 판단합니다. 발췌가 문제 일부만 담고 있어도 같은 유형이면 같은 문제로 보세요. 신유형은 난이도 상·최상이면서 후보 어디에도 같은 유형이 없을 때만 쓰세요.
 simSchool은 종류가 학교 프린트, 부교재, 전년도 기출인 후보 중 최고 유사도(전년도 기출은 이 학교의 지난 시험 문항이므로, 같은 문항이 반복 출제됐는지를 중점으로 보세요), 종류가 직전보충인 후보도 학원 자료로 취급합니다. simAcademy는 학원 자료 후보 중 최고 유사도이고 ca는 그 후보의 번호입니다. 해당 종류의 후보가 없으면 null.
@@ -1028,7 +1057,7 @@ ${body}`);
         const toAca=!!(aca&&!q.refManual&&!isAcaKind(S.files.find(x=>x.id===q.refFile)?.kind));
         if(toAca){q.refImg=false;delete IMGS['ref_'+q.id];q.refPageShown=undefined}
         if(!toAca&&(q.refImg||IMGS['ref_'+q.id])){if(q.refFile!==nf||q.refPage!==np){q.ref=oldRef||'';if(q.ref)q.source=srcOf(q,e.schoolId);if(aca&&q.refManual){q.simBest=clamp(o.simBest);q.source=srcOf(q,e.schoolId)}}}
-        else{q.refFile=nf;q.refPage=np;q.refPage2=ok?cd.pg2:undefined;q.refAll=ok&&cd.all?true:undefined}}q.simNote=String(o.note||'').slice(0,80);
+        else{q.refFile=nf;q.refPage=np;q.refPage2=ok?cd.pg2:undefined;q.refAll=ok&&cd.all?true:undefined}}q.simNote=String(o.note||'').slice(0,100);
       q.simSchool=SCHOOL_K.some(k=>kinds.has(k))?clamp(o.simSchool)??0:null;
       q.simAcademy=(kinds.has('학원 자료')||kinds.has('직전보충'))?clamp(o.simAcademy)??0:null;
       if(aca)q.simAcademy=Math.max(q.simAcademy||0,aca.sim);
@@ -1079,13 +1108,41 @@ async function reanalyze(){
   const e=S.exams.find(x=>x.id===ui.exam),f=e&&S.files.find(x=>x.id===e.fileId);
   if(!f)return;
   await job(async()=>{
-    const t=await loadText(f);if(!t){log('✗ 저장된 시험지 본문이 없습니다. 스캔본은 다시 업로드해야 합니다.');return}
+    let src=null;const t=await loadText(f);
+    if(t)src={text:t,images:[],pages:[]};
+    else if(f.assetId){
+      log('▶ 원본 PDF를 다시 불러와 모든 쪽을 사진으로 읽습니다.');
+      const r=await fetch('/_blob/'+f.assetId);if(!r.ok)throw new Error('원본 파일을 불러오지 못했습니다.');
+      const blob=await r.blob();
+      src=await extractFile(new File([blob],f.name||'exam.pdf',{type:'application/pdf'}),true,true);
+    }else{log('✗ 저장된 시험지 본문도 원본 PDF도 없습니다. 다시 업로드해야 합니다.');return}
     log('▶ 시험지 파일에서 문항을 다시 읽습니다.');
-    const qs=await analyzeExamFile(e,{text:t,images:[]});
-    if(qs.length){e.questions=qs;log(`  문항 ${qs.length}개`);await matchExam(e);await draftSolutions(e)}else log('✗ 문항을 찾지 못했습니다.');
-  });
+    const qs=await analyzeExamFile(e,src);
+    if(qs.length){
+      e.questions=qs;log(`  문항 ${qs.length}개`);save();
+      if(src.pages&&src.pages.length&&ui.api.images){PAGES[f.id]=src.pages;try{await cropQuestions(e,src.pages)}catch(x){log('✗ 문항 이미지 자르기: '+errMsg(x))}}
+      await matchExam(e);await draftSolutions(e);
+    }else log('✗ 문항을 찾지 못했습니다.');
+  },ui.exam);
 }
 const UQ=[];let uploading=false;
+/* 이미 올린 자료의 원본 PDF를 사진으로 다시 읽어 수식까지 정확히 저장합니다(같은 자료 기록을 그대로 둡니다) */
+async function rereadFile(id){
+  const rec=S.files.find(x=>x.id===id);
+  if(!rec||!rec.assetId){log('✗ 원본 PDF가 보관되어 있지 않아 다시 읽을 수 없습니다.');return}
+  log('▶ '+rec.name+' · 수식 정확히 다시 읽기');
+  const r=await fetch('/_blob/'+rec.assetId);if(!r.ok)throw new Error('원본 파일을 불러오지 못했습니다.');
+  const blob=await r.blob();
+  const src=await extractFile(new File([blob],rec.name||'material.pdf',{type:blob.type&&blob.type!=='application/octet-stream'?blob.type:'application/pdf'}),false,true);
+  if(!src.images.length)throw new Error('쪽을 사진으로 만들지 못했습니다.');
+  log(`  ${src.images.length}쪽을 읽습니다.`);
+  const text=await ocr(src.images,rec.name);
+  const oldParts=rec.parts||0;
+  await storeText(rec,text);
+  if(db&&rec.parts<oldParts){for(let i=rec.parts;i<oldParts;i++){try{await db.doc(`filetext/${rec.id}_${i}`).delete()}catch(x){}}}
+  rec.status='읽음';delete CH[rec.id];save();
+  log(`✓ ${rec.name}: ${text.length.toLocaleString()}자를 읽었습니다(쪽 표시 ${(text.match(/\[\d+쪽\]/g)||[]).length}개, 수식 ${(text.match(/\$/g)||[]).length/2|0}개).`);
+}
 async function runUpload(){
   if(!ui.pending.length){toast('파일을 먼저 선택하세요.');return}
   const bad=ui.pending.find(it=>(it.meta.kind==='시험지'||it.meta.kind==='전년도 기출')&&!it.meta.schoolId);
