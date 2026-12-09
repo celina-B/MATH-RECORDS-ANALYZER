@@ -228,7 +228,7 @@ const gradeOpts=(cur,blank)=>{const l=[...(blank?['']:[]),...GRADES];if(cur&&!l.
 const AUTHORS=['FELIX','CELINA','DAVE','LUCAS','LIA'];
 const SUBJECTS=['수학','공통수학1','공통수학2','대수','미적분Ⅰ','확률과 통계','기하','미적분Ⅱ','경제 수학','인공지능 수학','직업 수학','수학과 문화'];
 const subjOpts=(cur,blank)=>{const l=[...(blank?['']:[]),...SUBJECTS];if(cur&&!l.includes(cur))l.push(cur);return l};
-const LEVELS=['하','중','상','최상'], SOURCES=['교과서','학교프린트','전년도 기출','부교재','모의고사 기출','학원자료','신유형·창작'];
+const LEVELS=['하','중','상','최상'], SOURCES=['교과서','학교프린트','전년도 기출','부교재','모의고사 기출','학원자료','학원변형자료','신유형·창작'];
 const TABS=[['status','현황판'],['upload','자료 업로드'],['exam','시험 입력'],['pre','직전보충 자료'],['report','분석 리포트'],['compare','학교 비교']];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -336,6 +336,7 @@ const bookRow=e=>{const s=schoolOf(e.schoolId);return s?s.textbooks.find(x=>x.gr
 /* 출처는 참고자료(ref)로 찾은 실제 파일의 종류를 따릅니다. 같은 자료가 어떤 문항에서는 교과서, 어떤 문항에서는 학교 프린트로 갈리지 않게 합니다 */
 const KIND2SRC={'교과서':'교과서','학교 프린트':'학교프린트','부교재':'부교재','전년도 기출':'전년도 기출','모의고사 기출':'모의고사 기출','학원 자료':'학원자료','직전보충':'학원자료'};
 function srcOf(q,schoolId){
+  if(q.srcManual)return q.source; /* 직접 정한 출처는 자료 종류로 덮어쓰지 않습니다 */
   if(q.ref){const fs=S.files.filter(f=>f.name===q.ref&&f.kind!=='시험지'),f=fs.find(x=>x.schoolId===schoolId)||fs.find(x=>!x.schoolId)||fs[0];if(f&&KIND2SRC[f.kind])return KIND2SRC[f.kind]}
   return q.source;
 }
@@ -462,7 +463,7 @@ function viewReport(){
   const dBs=[sh('diff')?'':dBox('난이도 분포',a.diff,LEVELS,['상','최상'],'diff:'),sh('src')?'':dBox('출처 분포',a.src,SOURCES,[],'src:')].filter(Boolean);
   const dP=dBs.length?`<div class="cols"${dBs.length===1?' style="grid-template-columns:1fr"':''}>${dBs.join('')}</div>`:'';
   const T=thr();
-  const KV={'교과서':'--k-book','학교프린트':'--k-print','부교재':'--k-sub','전년도 기출':'--k-prev','모의고사 기출':'--k-mock','학원자료':'--k-x1'};
+  const KV={'교과서':'--k-book','학교프린트':'--k-print','부교재':'--k-sub','전년도 기출':'--k-prev','모의고사 기출':'--k-mock','학원자료':'--k-x1','학원변형자료':'--k-x1'};
   const pts=[...a.qs].sort((x,y)=>x.no-y.no).map(q=>{const v=q.simBest!=null?q.simBest:(q.simSchool!=null?q.simSchool:null);return{q,v,kind:(v!=null&&v>=T.t2&&KV[srcOf(q,e.schoolId)])?srcOf(q,e.schoolId):null}});
   const done=pts.filter(p=>p.v!=null),n1=done.filter(p=>p.v>=T.t1).length,n2=done.filter(p=>p.v>=T.t2&&p.v<T.t1).length,n3=done.filter(p=>p.v<T.t2).length;
   /* 막대 색: 자료 이름마다 다른 색. 많이 나온 자료부터 뚜렷한 색을 주고, 10개를 넘으면 같은 색에 줄무늬를 넣습니다. 신유형은 연한 회색입니다. */
@@ -1080,7 +1081,7 @@ source는 학원 자료를 제외한 후보 중 유사도가 30 이상이면서 
 
 ${body}`);
     (Array.isArray(r)?r:[]).forEach(o=>{
-      const q=bs[i][Number(o.k)-1];if(!q)return;
+      const q=bs[i][Number(o.k)-1];if(!q||q.pinned)return; /* 직접 연결·고정한 문항은 다시 분석해도 바꾸지 않습니다 */
       if(SOURCES.includes(o.source))q.source=o.source;
       const oldRef=q.ref,oldSim=q.simBest;q.ref=String(o.ref||'');q.simBest=clamp(o.simBest);
       /* 학원 자료 우선: 다른 자료(전년도 기출 등)와 겹치면 유사도 숫자의 높고 낮음과 상관없이 학원 자료를 반영합니다 */
