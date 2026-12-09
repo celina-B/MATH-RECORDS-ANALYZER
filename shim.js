@@ -135,8 +135,30 @@
   };
 
   // Claude 답에 설명 문장(수식의 { 포함)이 앞에 붙어도, 그 안의 진짜 JSON 덩어리를 찾아냅니다.
+  // 응답이 길어 도중에 잘린 JSON 배열에서, 끝까지 완성된 객체들만 건져 냅니다.
+  function salvageObjects(t, from) {
+    const out = [];
+    let depth = 0, str = false, esc = false, start = -1;
+    for (let i = from + 1; i < t.length; i++) {
+      const ch = t[i];
+      if (str) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') str = false; continue; }
+      if (ch === '"') { str = true; continue; }
+      if (ch === '{') { if (depth === 0) start = i; depth++; }
+      else if (ch === '}') { depth--; if (depth === 0 && start >= 0) { try { out.push(JSON.parse(t.slice(start, i + 1))); } catch (_) {} start = -1; } if (depth < 0) depth = 0; }
+      else if (ch === ']' && depth === 0) break;
+    }
+    return out;
+  }
   function extractJson(t) {
     t = String(t || '');
+    // 객체가 들어 있는 배열이면 먼저 그 배열을 통째로 읽고, 안 되면(응답이 잘린 경우) 완성된 객체만 살립니다.
+    const m = t.search(/\[\s*\{/);
+    if (m >= 0) {
+      const e2 = t.lastIndexOf(']');
+      if (e2 > m) { try { return JSON.parse(t.slice(m, e2 + 1)); } catch (_) {} }
+      const objs = salvageObjects(t, m);
+      if (objs.length) { objs.truncated = true; try { console.warn('응답이 중간에 잘려 완성된 ' + objs.length + '개만 사용합니다.'); } catch (_) {} return objs; }
+    }
     const ends = [];
     for (let k = 0; k < t.length; k++) if (t[k] === '}' || t[k] === ']') ends.push(k);
     let tries = 0;
