@@ -1010,6 +1010,9 @@ ${known.length?'이 학교 시험에서 쓴 적 있는 단원명: '+known.join('
         diff:LEVELS.includes(o.diff)?o.diff:'중',source:'교과서',ref:'',simSchool:null,simAcademy:null,correctRate:null,discrim:false,key:o.diff==='최상',solution:'',auto:true});
     });
   }
+  /* 서답형이 '서술형 1, 2'처럼 객관식과 겹치는 번호로 읽혔으면, 객관식 마지막 번호 다음부터 읽은 순서대로 이어서 매깁니다(번호가 겹쳐 문항이 사라져 보이는 것을 막음) */
+  {const mcMax=Math.max(0,...all.filter(q=>q.type==='객관').map(q=>q.no));let next=Math.max(mcMax,...all.filter(q=>q.type==='서답'&&q.no>mcMax).map(q=>q.no));
+   const clash=all.filter(q=>q.type==='서답'&&q.no<=mcMax);clash.forEach(q=>{const o=q.no;q.no=++next;log(`  서답형 ${o}번은 객관식 번호와 겹쳐 ${q.no}번으로 이어서 매겼습니다.`)})}
   /* 빠진 번호 점검: 객관식은 1번부터 끊기지 않고 이어져야 합니다 */
   {const mc=all.filter(q=>q.type==='객관').map(q=>q.no).sort((a,b)=>a-b),mx=mc.length?mc[mc.length-1]:0,gap=[];for(let n=1;n<=mx;n++)if(!mc.includes(n))gap.push(n);
    log(`  읽은 문항: 객관식 ${mc.length}개, 서답형 ${all.length-mc.length}개 (시험지 ${src.images&&src.images.length?src.images.length+'쪽':'전체'})`);
