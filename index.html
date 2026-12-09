@@ -1503,13 +1503,14 @@ async function findRefIn(q,f,pdf,pgs,qBlob){
   const stemTxt=(q.stem||q.topic||'').replace(/\s+/g,' ').slice(0,400);
   const r=await ask(`${qBlob?'첫 번째 이미지는 찾아야 할 시험 문항이고, 이어지는 이미지는':'첨부 이미지는'} 자료 '${f.name}'의 ${pgs.join('·')}쪽이며 자료 이미지는 순서대로 page 1~${blobs.length}입니다.
 ${qBlob?'시험 문항과':'아래 시험 문항과'} 같거나 가장 비슷한 자료 속 문제 하나를 찾아, 그 문제 전체(문제 번호, 문장, 보기, 그림·표 포함)를 감싸는 직사각형을 JSON 객체 하나로만 답하세요.
-형식: {"page":1~${blobs.length},"box":[x0,y0,x1,y1]}. 좌표는 그 페이지 이미지 전체를 0~1로 정규화한 값이며 왼쪽 위가 (0,0)입니다. 비슷한 문제가 보이지 않으면 {"page":0}.
+형식: {"page":1~${blobs.length},"box":[x0,y0,x1,y1],"sim":0~100}. 좌표는 그 페이지 이미지 전체를 0~1로 정규화한 값이며 왼쪽 위가 (0,0)입니다. sim은 두 문제가 실제로 닮은 정도입니다: 같은 문제이거나 숫자·조건만 바뀐 변형이면 70 이상, 같은 단원·유형이어도 풀이 구조가 다르면 40 이하로 냉정하게 매기세요. 닮은 문제가 없는데도 억지로 고르지 말고 {"page":0}으로 답하세요.
 문제 번호와 첫 글자, 줄 끝 글자, 마지막 보기까지 절대 잘리지 않도록 상하좌우로 한두 글자 정도 여유를 두고 넉넉하게 감싸세요. 2단 편집이면 해당 단 안에서만 감싸고 이웃 문제가 섞이지 않게 하세요.
 ${qBlob?'참고용 문항 글자(부정확할 수 있으니 첫 이미지를 기준으로 하세요): ':'시험 문항: '}${stemTxt}`,imgs);
   const pg=Number(r&&r.page);
   if(!pg||!Array.isArray(r.box)||r.box.length!==4||!blobs[pg-1])return null;
   const url=await cropBox(blobs[pg-1],r.box);
-  return url?{url,page:pgs[pg-1]}:null;
+  const sm=clamp(r.sim);
+  return url?{url,page:pgs[pg-1],sim:sm==null?60:sm}:null;
 }
 async function makeRefImg(q){
   const f=S.files.find(x=>x.id===q.refFile);
@@ -1529,16 +1530,23 @@ async function makeRefImg(q){
     const rest=Array.from({length:np},(_,i)=>i+1).sort((x,y)=>Math.abs(x-q.refPage)-Math.abs(y-q.refPage));
     for(let i=0;i<rest.length&&i<240;i+=5)stages.push(rest.slice(i,i+5));
   }
+  /* 처음 유사도가 낮은 문항은 가까운 쪽까지만 찾고, 높은 문항만 자료 전체로 넓힙니다 */
+  const maxStage=(q.simBest!=null&&q.simBest>=70)?stages.length:3;let best=0,si=0;
   for(const st of stages){
+    if(si++>=maxStage)break;
     const pgs=stage(st);if(!pgs.length)continue;
     pgs.forEach(p=>tried.add(p));
     const hit=await findRefIn(q,f,pdf,pgs,qBlob);
     if(hit){
+      if(hit.sim>best)best=hit.sim;
+      if(hit.sim<45)continue; /* 실제로는 닮지 않은 문제는 사진으로 쓰지 않고 계속 찾습니다 */
       IMGS['ref_'+q.id]=hit.url;q.refImg=true;q.refPageShown=hit.page;
+      if(!q.simManual&&!q.pinned&&q.simBest!=null&&hit.sim<q.simBest)q.simBest=hit.sim; /* 사진으로 확인한 실제 유사도보다 높게 적혀 있으면 낮춥니다 */
       if(db){try{await db.doc('qimg/ref_'+q.id).set({d:hit.url})}catch(x){toast('자료 문제 이미지를 서버에 저장하지 못했습니다. 이 화면에서만 보입니다.')}}
       return true;
     }
   }
+  if(!q.simManual&&!q.pinned&&q.simBest!=null&&best<q.simBest)q.simBest=best;
   return false;
 }
 async function cropRefs(e){
