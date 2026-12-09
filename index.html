@@ -280,13 +280,26 @@ function save(){
   saveT=setTimeout(flush,500);
 }
 async function flush(){
+  if(window.__conflict)return; /* 덮어쓰기 충돌이 난 화면은 새로고침 전까지 서버에 저장하지 않습니다 */
   try{
     const c=coreOf();
     if(c!==lastCore){await db.doc('app/state').set({json:c,at:Date.now()});lastCore=c}
     const ids=new Set();
     for(const e of S.exams){ids.add(e.id);const j=JSON.stringify(e);if(lastEx[e.id]!==j){await db.doc('exams/'+e.id).set({json:j});lastEx[e.id]=j}}
     for(const id of Object.keys(lastEx))if(!ids.has(id)){await db.doc('exams/'+id).delete();delete lastEx[id]}
-  }catch(e){toast('서버 저장에 실패했습니다. 이 브라우저에는 저장되어 있습니다.')}
+  }catch(e){
+    if(e&&e.code==='conflict'){window.__conflict=true;conflictBar();return}
+    toast('서버 저장에 실패했습니다. 이 브라우저에는 저장되어 있습니다.')
+  }
+}
+/* 다른 화면이 그 사이에 저장했을 때: 최신 내용을 덮어쓰지 않도록 저장을 멈추고, 눈에 띄게 알립니다 */
+function conflictBar(){
+  if(document.getElementById('conflict-bar'))return;
+  const d=document.createElement('div');d.id='conflict-bar';d.className='noprint';
+  d.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#C8202B;color:#fff;padding:12px 16px;font:14px/1.6 system-ui,"Malgun Gothic",sans-serif;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.3)';
+  d.innerHTML='다른 화면에서 이미 저장한 내용이 있어, 그 내용을 덮어쓰지 않도록 <b>저장을 멈췄습니다</b>. 이 화면에서 방금 한 작업은 서버에 반영되지 않았습니다. <button style="margin-left:10px;padding:4px 12px;border:0;border-radius:6px;font:inherit;cursor:pointer">새로고침</button>';
+  d.querySelector('button').onclick=()=>location.reload();
+  document.body.appendChild(d);
 }
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2600)}
 
