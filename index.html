@@ -1531,22 +1531,19 @@ async function makeRefImg(q){
     for(let i=0;i<rest.length&&i<240;i+=5)stages.push(rest.slice(i,i+5));
   }
   /* 처음 유사도가 낮은 문항은 가까운 쪽까지만 찾고, 높은 문항만 자료 전체로 넓힙니다 */
-  const maxStage=(q.simBest!=null&&q.simBest>=70)?stages.length:3;let best=0,si=0;
+  const maxStage=(q.simBest!=null&&q.simBest>=70)?stages.length:3;let si=0;
   for(const st of stages){
     if(si++>=maxStage)break;
     const pgs=stage(st);if(!pgs.length)continue;
     pgs.forEach(p=>tried.add(p));
     const hit=await findRefIn(q,f,pdf,pgs,qBlob);
     if(hit){
-      if(hit.sim>best)best=hit.sim;
       if(hit.sim<45)continue; /* 실제로는 닮지 않은 문제는 사진으로 쓰지 않고 계속 찾습니다 */
       IMGS['ref_'+q.id]=hit.url;q.refImg=true;q.refPageShown=hit.page;
-      if(!q.simManual&&!q.pinned&&q.simBest!=null&&hit.sim<q.simBest)q.simBest=hit.sim; /* 사진으로 확인한 실제 유사도보다 높게 적혀 있으면 낮춥니다 */
       if(db){try{await db.doc('qimg/ref_'+q.id).set({d:hit.url})}catch(x){toast('자료 문제 이미지를 서버에 저장하지 못했습니다. 이 화면에서만 보입니다.')}}
       return true;
     }
   }
-  if(!q.simManual&&!q.pinned&&q.simBest!=null&&best<q.simBest)q.simBest=best;
   return false;
 }
 async function cropRefs(e){
