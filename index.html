@@ -1407,6 +1407,25 @@ function trimNeighbors(c){
   const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.drawImage(c,L,top,o.width,o.height,0,0,o.width,o.height);
   return o;
 }
+/* 잘라낸 이미지에 쪽 테두리 선(가장자리의 긴 선)이 들어오면 그 선의 안쪽만 남깁니다. 문항 안의 보기·조건 상자는 건드리지 않습니다. */
+function cutFrame(c){
+  const W=c.width,H=c.height,d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
+  const ink=(x,y)=>{const i=(y*W+x)*4,r=d[i],g=d[i+1],b=d[i+2];return 0.3*r+0.59*g+0.11*b<228||Math.max(r,g,b)-Math.min(r,g,b)>60};
+  let x0=0,y0=0,x1=W,y1=H,hit=false;
+  const rowCov=y=>{let n=0;for(let x=x0;x<x1;x++)if(ink(x,y)||(y>0&&ink(x,y-1))||(y<H-1&&ink(x,y+1)))n++;return n/(x1-x0)};
+  const colCov=x=>{let n=0;for(let y=y0;y<y1;y++)if(ink(x,y)||(x>0&&ink(x-1,y))||(x<W-1&&ink(x+1,y)))n++;return n/(y1-y0)};
+  const eh=Math.round(H*0.1),ew=Math.round(W*0.1);
+  for(let y=0;y<eh;y++)if(rowCov(y)>=0.95){y0=y+3;hit=true}
+  for(let y=H-1;y>H-eh&&y>y0;y--)if(rowCov(y)>=0.95){y1=y-2;hit=true}
+  for(let x=0;x<ew;x++)if(colCov(x)>=0.85){x0=x+3;hit=true}
+  for(let x=W-1;x>W-ew&&x>x0;x--)if(colCov(x)>=0.85){x1=x-2;hit=true}
+  if(!hit)return c;
+  let a=x1,b=x0,t=y1,u=y0;
+  for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)if(ink(x,y)){if(x<a)a=x;if(x>b)b=x;if(y<t)t=y;if(y>u)u=y}
+  if(b<=a||u<=t)return c;
+  const P=12;a=Math.max(x0,a-P);t=Math.max(y0,t-P);b=Math.min(x1,b+P+1);u=Math.min(y1,u+P+1);
+  const o=document.createElement('canvas');o.width=b-a;o.height=u-t;o.getContext('2d').drawImage(c,a,t,b-a,u-t,0,0,b-a,u-t);return o;
+}
 async function cropBox(blob,box){
   const bmp=await createImageBitmap(blob),W=bmp.width,H=bmp.height;
   const src=document.createElement('canvas');src.width=W;src.height=H;
@@ -1428,7 +1447,7 @@ async function cropBox(blob,box){
   const sw=x1-x0+1,sh=y1-y0+1,k=Math.min(2,1600/W),o=document.createElement('canvas');
   o.width=Math.round(sw*k);o.height=Math.round(sh*k);
   const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.drawImage(src,x0,y0,sw,sh,0,0,o.width,o.height);
-  return trimNeighbors(o).toDataURL('image/jpeg',0.92);
+  return cutFrame(trimNeighbors(o)).toDataURL('image/jpeg',0.92);
 }
 /* 가장자리의 흰 여백과, 단 구분선·테두리 같은 긴 선(색 무관)을 걷어내 문제 부분만 남깁니다 */
 function peelOnce(c){
