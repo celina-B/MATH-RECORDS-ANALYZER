@@ -370,22 +370,29 @@ function renameRefs(f,old){
 }
 const examLabel=e=>`${schoolOf(e.schoolId)?.name||'(학교 삭제됨)'} · ${e.year} ${e.grade} ${e.subject} ${e.semester}학기 ${e.term}`;
 function peersOf(e){return S.exams.filter(x=>x.id!==e.id&&x.grade===e.grade&&x.subject===e.subject&&x.semester===e.semester&&x.term===e.term&&x.schoolId!==e.schoolId)}
-function summaryLines(e,a){
+/* 분석 요약: 문장마다 이름표(k)가 있어, 시험별로 빼거나(e.sumOff) 문구를 고칠 수 있습니다(e.sumText) */
+const SUM_NAMES={fmt:'문항 구성',sa:'서답형 비교',unit:'최다 출제 단원',high:'고난도 단원',sim:'부자료 유사도',disc:'변별 문항'};
+function summaryItems(e,a){
+  const o=e.sumText||{},off=e.sumOff||[];
+  return summaryAuto(e,a).map(([k,auto])=>({k,auto,t:o[k]??auto,edited:o[k]!=null,off:off.includes(k)}));
+}
+const summaryLines=(e,a)=>summaryItems(e,a).filter(x=>!x.off).map(x=>x.t);
+function summaryAuto(e,a){
   const L=[],pe=peersOf(e).map(x=>({e:x,a:analyze(x)}));
-  L.push(`객관식 ${a.mc.length}문항, 서답형 ${a.sa.length}문항(총 ${a.n}문항, ${fmt(a.total,1)}점)이며 서답형이 배점의 ${a.saScoreRatio}%를 차지합니다.`);
+  L.push(['fmt',`객관식 ${a.mc.length}문항, 서답형 ${a.sa.length}문항(총 ${a.n}문항, ${fmt(a.total,1)}점)이며 서답형이 배점의 ${a.saScoreRatio}%를 차지합니다.`]);
   if(pe.length){
     const s=pe.reduce((t,p)=>t+p.a.sa.length,0)/pe.length,r=pe.reduce((t,p)=>t+p.a.saScoreRatio,0)/pe.length;
     const d=a.saScoreRatio-r,ds=a.sa.length-s;
     const lv=d>=5?'많은':d<=-5?'적은':ds>=2?'많은':ds<=-2?'적은':'평이한';
-    L.push(lv==='많은'?'서답형 문항은 타 학교보다 많은 편입니다.':lv==='적은'?'서답형 문항은 타 학교보다 적은 편입니다.':'서답형 문항은 타 학교와 비슷한 평이한 수준입니다.');
-  }else L.push('비교할 타 학교 시험이 없어 서답형 비교는 넣지 못했습니다.');
+    L.push(['sa',lv==='많은'?'서답형 문항은 타 학교보다 많은 편입니다.':lv==='적은'?'서답형 문항은 타 학교보다 적은 편입니다.':'서답형 문항은 타 학교와 비슷한 평이한 수준입니다.']);
+  }else L.push(['sa','비교할 타 학교 시험이 없어 서답형 비교는 넣지 못했습니다.']);
   if(a.units.length){
     const byCount=[...a.units].sort((x,y)=>y.n-x.n)[0], byHigh=[...a.units].filter(u=>u.high>0).sort((x,y)=>y.highScore-x.highScore)[0];
-    L.push(`출제 문항이 가장 많은 단원은 「${byCount.u}」(${byCount.n}문항, ${fmt(byCount.score,1)}점)입니다.`);
-    if(byHigh)L.push(`고난도(상·최상) 비중이 가장 큰 단원은 「${byHigh.u}」로 고난도 ${byHigh.high}문항, ${fmt(byHigh.highScore,1)}점입니다. 전체 고난도 문항은 ${a.hi.length}개(${a.hiRatio}%)입니다.`);
+    L.push(['unit',`출제 문항이 가장 많은 단원은 「${byCount.u}」(${byCount.n}문항, ${fmt(byCount.score,1)}점)입니다.`]);
+    if(byHigh)L.push(['high',`고난도(상·최상) 비중이 가장 큰 단원은 「${byHigh.u}」로 고난도 ${byHigh.high}문항, ${fmt(byHigh.highScore,1)}점입니다. 전체 고난도 문항은 ${a.hi.length}개(${a.hiRatio}%)입니다.`]);
   }
-  if(a.simS!=null)L.push(`학교 부자료와의 유사도는 ${fmt(a.simS)}%이며, ${thr().t1}% 이상인 문항이 ${a.bandS.same}개, ${thr().t2}~${thr().t1-1}%가 ${a.bandS.mod}개입니다.`);
-  if(a.disc.length)L.push(`변별력이 높은 문항은 ${a.disc.slice(0,5).map(q=>q.no+'번'+(q.correctRate!=null?`(정답률 ${q.correctRate}%)`:'')).join(', ')}입니다.`);
+  if(a.simS!=null)L.push(['sim',`학교 부자료와의 유사도는 ${fmt(a.simS)}%이며, ${thr().t1}% 이상인 문항이 ${a.bandS.same}개, ${thr().t2}~${thr().t1-1}%가 ${a.bandS.mod}개입니다.`]);
+  if(a.disc.length)L.push(['disc',`변별력이 높은 문항은 ${a.disc.slice(0,5).map(q=>q.no+'번'+(q.correctRate!=null?`(정답률 ${q.correctRate}%)`:'')).join(', ')}입니다.`]);
   return L;
 }
 
@@ -463,7 +470,11 @@ function viewReport(){
     return card.replace(/<\/div>$/,`<button class="btn sm noprint" data-act="kpi-edit" data-id="${k}" title="${o!=null?'직접 입력한 값입니다. ':''}값을 직접 고칩니다">${o!=null?'수정됨 · ':''}수정</button></div>`)};
   const kpis=`<div class="kpis">${kpi(a.mc.length,'객관식 문항',pm!=null?`타교 평균 ${fmt(pm,1)}`:'타교 비교 없음')}${kpi(a.sa.length,'서답형 문항',ps!=null?`타교 평균 ${fmt(ps,1)}`:'')}${kpi(a.saScoreRatio+'%','서답형 배점 비중',`합계 ${fmt(a.total,1)}점`)}${kpiE('hi',a.hiRatio+'%','고난도 문항 비율',`${a.hi.length}/${a.n}문항`)}${kpiE('sim',a.simS!=null?fmt(a.simS)+'%':'-','학교 부자료 유사도','')}${cutCard(1)}${cutCard(2)}</div>`;
   const cutBar=[1,2].some(n=>hidK('cut:'+n))?`<div class="st noprint"><span class="hint">숨긴 항목</span>${[1,2].filter(n=>hidK('cut:'+n)).map(n=>`<button class="btn sm" data-act="show-item" data-id="cut:${n}">예상 ${n}등급컷 다시 표시</button>`).join('')}</div>`:'';
-  const sumP=`<section class="panel"><header><h3>분석 요약</h3>${hbtn('sum')}</header><ul class="sum">${summaryLines(e,a).map(l=>`<li>${esc(l)}</li>`).join('')}</ul></section>`;
+  const sumI=summaryItems(e,a),sumOffs=sumI.filter(x=>x.off);
+  const sumLi=x=>ui.editSum===e.id+'|'+x.k
+    ?`<li><textarea id="sum-in" rows="3" style="width:100%" aria-label="${SUM_NAMES[x.k]} 문구">${esc(x.t)}</textarea><div class="st noprint"><button class="btn sm pri" data-act="sum-save" data-id="${e.id}|${x.k}">저장</button><button class="btn sm" data-act="sum-reset" data-id="${e.id}|${x.k}">원래 문구로</button><button class="btn sm" data-act="sum-cancel">닫기</button></div></li>`
+    :`<li><span style="white-space:pre-wrap">${esc(x.t)}</span> <button class="btn sm noprint" data-act="sum-edit" data-id="${e.id}|${x.k}" title="${x.edited?'직접 고친 문구입니다. 점수가 바뀌어도 이 문구가 그대로 남습니다.':'문구를 직접 고칩니다'}">${x.edited?'수정됨 · ':''}수정</button> <button class="btn sm noprint" data-act="sum-off" data-id="${e.id}|${x.k}">빼기</button></li>`;
+  const sumP=`<section class="panel"><header><h3>분석 요약</h3>${hbtn('sum')}</header><ul class="sum">${sumI.filter(x=>!x.off).map(sumLi).join('')}</ul>${sumOffs.length?`<div class="st noprint"><span class="hint">뺀 항목</span>${sumOffs.map(x=>`<button class="btn sm" data-act="sum-on" data-id="${e.id}|${x.k}" title="${esc(x.t)}">＋ ${SUM_NAMES[x.k]}</button>`).join('')}</div>`:''}</section>`;
   const maxN=Math.max(...a.units.map(u=>u.n)),maxS=Math.max(...a.units.map(u=>u.score));
   const unitRows=[...a.units].sort((x,y)=>y.highScore-x.highScore||y.score-x.score).map(u=>`<tr><td>${esc(u.u)}</td><td class="num">${u.n}</td><td class="num">${u.mc}/${u.sa}</td><td style="min-width:120px">${bar(u.score,maxS)}</td><td class="num">${fmt(u.score,1)}</td><td class="num">${u.high}</td><td style="min-width:120px">${bar(u.highScore,a.total,1)}</td><td class="num">${pct(u.highScore,a.total)}%</td></tr>`).join('');
   const unitP=`<section class="panel"><header><h3>단원별 출제 구성</h3>${hbtn('unit')}</header><div class="tw"><table><thead><tr><th>단원</th><th class="num">문항</th><th class="num">객/서</th><th>배점</th><th class="num">점</th><th class="num">고난도</th><th>고난도 배점</th><th class="num">전체 대비</th></tr></thead><tbody>${unitRows}</tbody></table></div><p class="hint">고난도는 난이도 '상'·'최상' 문항입니다. 고난도 배점이 큰 단원부터 정렬했습니다.</p></section>`;
@@ -585,6 +596,14 @@ document.addEventListener('click',ev=>{
   if(act==='tab'){ui.tab=id;render();scrollTo(0,0)}
   else if(act==='pick-school'){ui.school=id;render()}
   else if(act==='add-school'){const s={id:uid(),name:'',level:'중',note:'',textbooks:[],materials:[]};S.schools.push(s);ui.school=s.id;save();render()}
+  else if(act==='sum-cancel'){ui.editSum=null;render()}
+  else if(act&&act.startsWith('sum-')){const [eid,k]=String(id).split('|'),e=S.exams.find(x=>x.id===eid);if(e){
+    if(act==='sum-edit'){ui.editSum=id;render();const i=document.getElementById('sum-in');if(i)i.focus();return}
+    if(act==='sum-off')e.sumOff=[...new Set([...(e.sumOff||[]),k])];
+    else if(act==='sum-on')e.sumOff=(e.sumOff||[]).filter(x=>x!==k);
+    else if(act==='sum-reset'){if(e.sumText)delete e.sumText[k]}
+    else if(act==='sum-save'){const i=document.getElementById('sum-in'),v=i?i.value.trim():'',auto=(summaryItems(e,analyze(e)).find(x=>x.k===k)||{}).auto;e.sumText=e.sumText||{};if(!v||v===auto)delete e.sumText[k];else e.sumText[k]=v}
+    ui.editSum=null;save();render()}}
   else if(act==='hide-item'){S.cover.hide=[...new Set([...(S.cover.hide||[]),id])];save();render()}
   else if(act==='show-item'){S.cover.hide=(S.cover.hide||[]).filter(x=>x!==id);save();render()}
   else if(act==='q-flag'){const q=solQ(id);if(q){const k=path;if(k==='key'){q.key=!q.key;q.keyOff=q.key?false:(q.diff==='최상'&&!q.discrim)}else if(k==='discrim'){q.discrim=!q.discrim}if(ui.editSol===id)grabSol(q);save();render();if(popQ===id)showPop(id,true)}}
