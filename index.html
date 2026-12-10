@@ -357,6 +357,16 @@ const examOpts=sel=>{
   return gs.map(g=>{const list=S.exams.filter(x=>(x.grade||'기타')===g).sort(cmp);
     return `<optgroup label="${esc(g)} (${list.length})">`+list.map(x=>`<option value="${x.id}"${x.id===sel?' selected':''}>${esc(`${schoolOf(x.schoolId)?.name||'(학교 삭제됨)'} · ${x.year} ${x.subject} ${x.semester}학기 ${x.term}`)}${x.example?' (예시)':''}</option>`).join('')+'</optgroup>'}).join('');
 };
+const cleanName=n=>{const o=String(n||'').replace(/\.(pdf|png|jpe?g|webp|txt|hwpx?|docx?)$/i,'').replace(/^(\d{8}|\d{6})[_\s.-]+/,'').replace(/_문제지$/,'').trim();return o||String(n||'')};
+/* 파일 이름을 바꾸면 분석지에 적힌 자료 이름도 함께 바꿉니다 */
+function renameRefs(f,old){
+  if(!old||old===f.name)return;
+  S.exams.forEach(e=>{const same=!f.schoolId||f.schoolId===e.schoolId;(e.questions||[]).forEach(q=>{
+    if(q.ref===old&&(q.refFile===f.id||(!q.refFile&&same)))q.ref=f.name;
+    if(q.refSchool===old&&same)q.refSchool=f.name;
+    if(q.pre&&q.pre.fid===f.id)q.pre.name=f.name;
+  })});
+}
 const examLabel=e=>`${schoolOf(e.schoolId)?.name||'(학교 삭제됨)'} · ${e.year} ${e.grade} ${e.subject} ${e.semester}학기 ${e.term}`;
 function peersOf(e){return S.exams.filter(x=>x.id!==e.id&&x.grade===e.grade&&x.subject===e.subject&&x.semester===e.semester&&x.term===e.term&&x.schoolId!==e.schoolId)}
 function summaryLines(e,a){
@@ -664,7 +674,7 @@ document.addEventListener('change',ev=>{
       if(v==='시험지'&&!o.examId){toast('시험지로 바꾸려면 시험 정보가 필요합니다. 학교·학기를 고르고 시험지로 다시 올려 주세요.');t.value=o.kind;return}
       toast('종류를 바꿨습니다. 시험의 출처·유사도에 반영하려면 [시험 입력]에서 다시 분석하세요.');
     }
-    o[last]=v;save();
+    {const oldName=o.name;o[last]=v;if(parts[0]==='files'&&last==='name')renameRefs(o,oldName);}save();
     if(last==='imgScale'){render();return}
     if(parts[0]==='cover'){ui.coverOpen=true;if(last==='thr1'||last==='thr2'){render();return}refreshCover()}
     if(ui.tab==='report'&&parts[0]==='exams'&&parts[2]==='questions'){const qq=solQ(parts[3]);if(qq&&ui.editSol===qq.id)grabSol(qq);render();return}
@@ -1213,7 +1223,7 @@ async function uploadBatch(items){
   for(const {f,u} of items){
     if(ctl.signal.aborted)break;
     const isEx=u.kind==='시험지';
-    const rec={id:uid(),name:f.name.replace(/\.pdf$/i,''),kind:u.kind,schoolId:u.schoolId||'',level:u.schoolId?undefined:((u.grade||'')[0]==='중'?'중':'고'),grade:u.grade,subject:u.subject,size:f.size,addedAt:Date.now(),status:'읽는 중'};
+    const rec={id:uid(),name:cleanName(f.name),kind:u.kind,schoolId:u.schoolId||'',level:u.schoolId?undefined:((u.grade||'')[0]==='중'?'중':'고'),grade:u.grade,subject:u.subject,size:f.size,addedAt:Date.now(),status:'읽는 중'};
     if(u.kind==='전년도 기출'&&u.year)rec.year=u.year;
     try{
       log(`▶ ${f.name} · ${u.kind}`);
