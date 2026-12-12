@@ -1570,6 +1570,23 @@ function linkRef(q,e){
 /* 자료 속 비슷한 문제를 찾아 이미지로 자릅니다.
    - 시험 문항은 글자 대신(글자를 못 읽은 문항도 있음) 문항 이미지를 함께 보여 줍니다.
    - 연결된 쪽 → 앞뒤 1쪽 → 앞뒤 3쪽 → 자료 전체(가까운 쪽부터 5쪽씩) 순으로, 찾을 때까지 자동으로 넓혀 갑니다. */
+/* 자른 자료 사진을 한 번 더 보고, 시험 문항과 닮은 문제 하나만 남깁니다(머리글·배너·쪽 테두리·단 구분선·이웃 문제 조각 제거). 잘린 곳이 없으면 그대로 둡니다. */
+async function refineCrop(url,qBlob){
+  try{
+    const b=await(await fetch(url)).blob();
+    const r=await ask(`${qBlob?'첫 번째 이미지는 시험 문항이고, 두 번째 이미지는':'첨부 이미지는'} 자료 페이지에서 문제 하나를 잘라낸 사진입니다. 사진 안에는 머리글·배너·로고, 쪽 테두리 선, 점선이나 실선의 단 구분선, 옆 단이나 위아래 다른 문제의 글자 조각이 함께 들어 있을 수 있습니다.
+${qBlob?'시험 문항과 가장 닮은':'가장 중심에 있는'} 문제 '하나'만(문제 번호, 지문, 그림·표, 보기·선지, 배점 표기까지 전부) 감싸는 직사각형을 JSON 객체 하나로만 답하세요: {"box":[x0,y0,x1,y1]}. 좌표는 ${qBlob?'두 번째':'이'} 사진 전체를 0~1로 정규화한 값이며 왼쪽 위가 (0,0)입니다.
+제외할 것: 머리글·배너·로고, 바닥글·쪽 번호, 쪽 테두리 선, 단 구분선, 다른 문제의 글자 조각. 문제의 글자나 그림이 조금이라도 잘리지 않게 한두 글자 여유를 두세요. 이미 문제 하나만 깔끔하게 들어 있으면 [0,0,1,1]로 답하세요.`,qBlob?[qBlob,b]:[b]);
+    const bx=r&&r.box;
+    if(!Array.isArray(bx)||bx.length!==4||bx.some(v=>typeof v!=='number'||!isFinite(v)))return url;
+    const [x0,y0,x1,y1]=bx.map(v=>Math.min(1,Math.max(0,v)));
+    const area=(x1-x0)*(y1-y0);
+    if(x1<=x0||y1<=y0||area<0.12)return url;      /* 너무 작게 돌려주면 잘못 본 것이니 그대로 둡니다 */
+    if(area>=0.97)return url;                     /* 이미 깔끔함 */
+    const nu=await cropBox(b,[x0,y0,x1,y1]);
+    return nu||url;
+  }catch(e){if(e&&e.code==='cancelled')throw e;return url}
+}
 async function findRefIn(q,f,pdf,pgs,qBlob){
   const blobs=[];for(const p of pgs)blobs.push(await renderOne(pdf,p));
   const imgs=qBlob?[qBlob,...blobs]:blobs;
@@ -1581,7 +1598,8 @@ ${qBlob?'시험 문항과':'아래 시험 문항과'} 같거나 가장 비슷한
 ${qBlob?'참고용 문항 글자(부정확할 수 있으니 첫 이미지를 기준으로 하세요): ':'시험 문항: '}${stemTxt}`,imgs);
   const pg=Number(r&&r.page);
   if(!pg||!Array.isArray(r.box)||r.box.length!==4||!blobs[pg-1])return null;
-  const url=await cropBox(blobs[pg-1],r.box);
+  let url=await cropBox(blobs[pg-1],r.box);
+  if(url)url=await refineCrop(url,qBlob);
   const sm=clamp(r.sim);
   return url?{url,page:pgs[pg-1],sim:sm==null?60:sm}:null;
 }
